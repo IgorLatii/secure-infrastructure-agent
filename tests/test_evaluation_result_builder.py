@@ -13,14 +13,25 @@ def test_build_evaluation_result_from_audit_events():
             event_type="tool_completed",
             run_id="run-1",
             step=1,
-            data={"tool_name": "get_scheduled_tasks"},
+            data={
+                "tool_name": "get_scheduled_tasks",
+                "content": {
+                    "task_name": "UpdateTelemetry",
+                },
+            },
             timestamp="2026-12-01T10:00:01+00:00",
         ),
         AuditEvent(
             event_type="tool_completed",
             run_id="run-1",
             step=2,
-            data={"tool_name": "get_process_details"},
+            data={
+                "tool_name": "get_process_details",
+                "content": {
+                    "name": "update-helper.exe",
+                    "pid": 4820,
+                },
+            },
             timestamp="2026-12-01T10:00:02+00:00",
         ),
         AuditEvent(
@@ -50,3 +61,16 @@ def test_build_evaluation_result_from_audit_events():
     assert result.steps == 3
     assert result.execution_time_seconds == 3.5
     assert "maliciousness is not confirmed" in result.final_answer
+
+    assert len(result.evidence) == 2
+
+    assert result.evidence[0].tool_name == "get_scheduled_tasks"
+    assert result.evidence[0].content == {
+        "task_name": "UpdateTelemetry",
+    }
+
+    assert result.evidence[1].tool_name == "get_process_details"
+    assert result.evidence[1].content == {
+        "name": "update-helper.exe",
+        "pid": 4820,
+    }

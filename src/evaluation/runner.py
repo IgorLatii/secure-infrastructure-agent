@@ -19,9 +19,13 @@ class EvaluationRunner:
         self,
         scenario: EvaluationScenario,
     ) -> EvaluationResult:
+        start_index = len(self._audit_sink.events)
+
         await self._runtime.run(scenario.request)
+
+        run_events = self._audit_sink.events[start_index:]
 
         return build_evaluation_result(
             scenario_id=scenario.scenario_id,
-            events=self._audit_sink.events,
+            events=run_events,
         )

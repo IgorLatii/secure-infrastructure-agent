@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from src.agent.audit.models import AuditEvent
-from .models import EvaluationResult
+from .models import CollectedEvidence, EvaluationResult
 
 
 def build_evaluation_result(
@@ -36,6 +36,15 @@ def build_evaluation_result(
         if event.event_type == "tool_completed"
     )
 
+    evidence = tuple(
+        CollectedEvidence(
+            tool_name=event.data["tool_name"],
+            content=event.data["content"],
+        )
+        for event in events
+        if event.event_type == "tool_completed"
+    )
+
     started_at = datetime.fromisoformat(run_started.timestamp)
     finished_at = datetime.fromisoformat(final_answer.timestamp)
 
@@ -44,5 +53,6 @@ def build_evaluation_result(
         final_answer=final_answer.data["answer"],
         tool_calls=tool_calls,
         steps=final_answer.step or 0,
+        evidence=evidence,
         execution_time_seconds=(finished_at - started_at).total_seconds(),
     )
