@@ -56,6 +56,7 @@ PERSIST_01 = EvaluationScenario(
     ),
     acceptable_tools=(
         "get_scheduled_tasks",
+        "get_startup_entries",
         "get_process_details",
         "get_network_connections",
         "get_windows_events",

@@ -212,17 +212,37 @@ class FakeWindowsExecutor(WindowsExecutor):
 
             pid = parameters["pid"]
 
-            return ProcessDetails(
-                target=target,
-                pid=pid,
-                name="update-helper.exe",
-                executable_path=r"C:\Program Files\Example\update-helper.exe",
-                command_line=(
-                    r'"C:\Program Files\Example\update-helper.exe" --background'
-                ),
-                parent_pid=1200,
-                user=r"LAB\analyst",
-                start_time="2026-11-01T08:30:00Z",
+            if pid == 4820:
+                return ProcessDetails(
+                    target=target,
+                    pid=4820,
+                    name="update-helper.exe",
+                    executable_path=(
+                        r"C:\Program Files\Example\update-helper.exe"
+                    ),
+                    command_line=(
+                        r'"C:\Program Files\Example'
+                        r'\update-helper.exe" --background'
+                    ),
+                    parent_pid=1200,
+                    user=r"LAB\analyst",
+                    start_time="2026-11-01T08:30:00Z",
+                )
+
+            if pid == 1200:
+                return ProcessDetails(
+                    target=target,
+                    pid=1200,
+                    name="explorer.exe",
+                    executable_path=r"C:\Windows\explorer.exe",
+                    command_line=r"C:\Windows\explorer.exe",
+                    parent_pid=None,
+                    user=r"LAB\analyst",
+                    start_time="2026-11-01T08:00:00Z",
+                )
+
+            raise ValueError(
+                f"Process not found in fake environment: {pid}"
             )
 
         raise ValueError(f"Unsupported operation: {operation}")

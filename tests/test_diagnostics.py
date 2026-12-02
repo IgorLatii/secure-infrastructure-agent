@@ -190,3 +190,22 @@ def test_get_process_details_returns_structured_process_evidence():
         == r"C:\Program Files\Example\update-helper.exe"
     )
     assert result.parent_pid == 1200
+
+
+def test_get_process_details_returns_parent_process_evidence():
+    service = DiagnosticService(FakeWindowsExecutor())
+
+    result = service.get_process_details(
+        target="LAB-PC",
+        pid=1200,
+    )
+
+    assert isinstance(result, ProcessDetails)
+    assert result.target == "LAB-PC"
+    assert result.pid == 1200
+    assert result.name == "explorer.exe"
+    assert result.executable_path == r"C:\Windows\explorer.exe"
+    assert result.command_line == r"C:\Windows\explorer.exe"
+    assert result.parent_pid is None
+    assert result.user == r"LAB\analyst"
+    assert result.start_time == "2026-11-01T08:00:00Z"
