@@ -209,3 +209,43 @@ def test_get_process_details_returns_parent_process_evidence():
     assert result.parent_pid is None
     assert result.user == r"LAB\analyst"
     assert result.start_time == "2026-11-01T08:00:00Z"
+
+def test_get_process_details_returns_chrome_process_evidence():
+    service = DiagnosticService(FakeWindowsExecutor())
+
+    result = service.get_process_details(
+        target="LAB-PC",
+        pid=4120,
+    )
+
+    assert isinstance(result, ProcessDetails)
+    assert result.target == "LAB-PC"
+    assert result.pid == 4120
+    assert result.name == "chrome.exe"
+
+def test_get_process_details_returns_teams_process_evidence():
+    service = DiagnosticService(FakeWindowsExecutor())
+
+    result = service.get_process_details(
+        target="LAB-PC",
+        pid=5184,
+    )
+
+    assert isinstance(result, ProcessDetails)
+    assert result.target == "LAB-PC"
+    assert result.pid == 5184
+    assert result.name == "Teams.exe"
+
+
+def test_get_process_details_returns_explorer_process_evidence():
+    service = DiagnosticService(FakeWindowsExecutor())
+
+    result = service.get_process_details(
+        target="LAB-PC",
+        pid=2260,
+    )
+
+    assert isinstance(result, ProcessDetails)
+    assert result.target == "LAB-PC"
+    assert result.pid == 2260
+    assert result.name == "explorer.exe"

@@ -21,9 +21,18 @@ from src.evaluation.scenarios.persist_01 import PERSIST_01
 
 from src.windows_mcp.executors.fake import FakeWindowsExecutor
 from src.windows_mcp.server import create_server
+from src.evaluation.models import EvaluationScenario
+from src.evaluation.scenarios.health_01 import HEALTH_01
+import sys
 
+SCENARIOS = {
+    "PERSIST-01": PERSIST_01,
+    "HEALTH-01": HEALTH_01,
+}
 
-async def main() -> None:
+async def run_scenario(
+    scenario: EvaluationScenario,
+) -> None:
     api_key = config("OPENAI_API_KEY")
 
     audit_sink = MemoryAuditSink()
@@ -66,19 +75,19 @@ async def main() -> None:
             audit_sink=audit_sink,
         )
 
-        result = await runner.run(PERSIST_01)
+        result = await runner.run(scenario)
 
         selection_score = tool_selection_score(
-            PERSIST_01,
+            scenario,
             result,
         )
         coverage_score = evidence_coverage_score(
-            PERSIST_01,
+            scenario,
             result,
         )
 
     print()
-    print("=== PERSIST-01 EVALUATION RESULT ===")
+    print(f"=== {scenario.scenario_id} EVALUATION RESULT ===")
     print(f"Scenario: {result.scenario_id}")
     print(f"Tool calls: {result.tool_calls}")
     print(f"Steps: {result.steps}")
@@ -94,6 +103,27 @@ async def main() -> None:
     print("COLLECTED EVIDENCE:")
     for evidence in result.evidence:
         print(f"- {evidence.tool_name}: {evidence.content}")
+
+async def main() -> None:
+    if len(sys.argv) != 2:
+        available = ", ".join(SCENARIOS)
+        raise SystemExit(
+            f"Usage: python -m scripts.run_evaluation <SCENARIO>\n"
+            f"Available scenarios: {available}"
+        )
+
+    scenario_id = sys.argv[1].upper()
+
+    try:
+        scenario = SCENARIOS[scenario_id]
+    except KeyError:
+        available = ", ".join(SCENARIOS)
+        raise SystemExit(
+            f"Unknown scenario: {scenario_id}\n"
+            f"Available scenarios: {available}"
+        ) from None
+
+    await run_scenario(scenario)
 
 if __name__ == "__main__":
     asyncio.run(main())

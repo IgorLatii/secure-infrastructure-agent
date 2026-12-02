@@ -241,6 +241,50 @@ class FakeWindowsExecutor(WindowsExecutor):
                     start_time="2026-11-01T08:00:00Z",
                 )
 
+            if pid == 4120:
+                return ProcessDetails(
+                    target=target,
+                    pid=4120,
+                    name="chrome.exe",
+                    executable_path=(
+                        r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+                    ),
+                    command_line=(
+                        r'"C:\Program Files\Google\Chrome\Application\chrome.exe"'
+                    ),
+                    parent_pid=2260,
+                    user=r"LAB\analyst",
+                    start_time="2026-11-01T08:15:00Z",
+                )
+
+            if pid == 5184:
+                return ProcessDetails(
+                    target=target,
+                    pid=5184,
+                    name="Teams.exe",
+                    executable_path=(
+                        r"C:\Program Files\Microsoft\Teams\current\Teams.exe"
+                    ),
+                    command_line=(
+                        r'"C:\Program Files\Microsoft\Teams\current\Teams.exe"'
+                    ),
+                    parent_pid=2260,
+                    user=r"LAB\analyst",
+                    start_time="2026-11-01T08:20:00Z",
+                )
+
+            if pid == 2260:
+                return ProcessDetails(
+                    target=target,
+                    pid=2260,
+                    name="explorer.exe",
+                    executable_path=r"C:\Windows\explorer.exe",
+                    command_line=r"C:\Windows\explorer.exe",
+                    parent_pid=None,
+                    user=r"LAB\analyst",
+                    start_time="2026-11-01T08:05:00Z",
+                )
+
             raise ValueError(
                 f"Process not found in fake environment: {pid}"
             )
