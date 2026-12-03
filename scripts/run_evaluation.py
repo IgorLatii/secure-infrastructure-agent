@@ -28,6 +28,9 @@ from src.evaluation.scenarios.persist_01 import PERSIST_01
 from src.windows_mcp.executors.fake import FakeWindowsExecutor
 from src.windows_mcp.server import create_server
 
+from src.evaluation.assessment_evaluator import AssessmentEvaluator
+from dataclasses import replace
+
 SCENARIOS = {
     "PERSIST-01": PERSIST_01,
     "HEALTH-01": HEALTH_01,
@@ -39,6 +42,7 @@ def create_evaluation_runner(
     registry: MCPToolRegistry,
     tool_definitions,
     api_key: str,
+    model: str,
 ) -> EvaluationRunner:
     """
     Creates a fresh agent runtime for one independent evaluation run.
@@ -76,6 +80,11 @@ async def run_scenario(
 ) -> None:
     api_key = config("OPENAI_API_KEY")
 
+    model = config(
+        "OPENAI_MODEL",
+        default="gpt-6-luna",
+    )
+
     mcp_server = create_server(
         executor=FakeWindowsExecutor(),
     )
@@ -100,9 +109,35 @@ async def run_scenario(
                 registry=registry,
                 tool_definitions=tool_definitions,
                 api_key=api_key,
+                model=model,
             )
 
             result = await runner.run(scenario)
+
+            if scenario.expected_conclusions:
+                assessment_llm = OpenAIAgentLLM(
+                    client=AsyncOpenAI(api_key=api_key),
+                    model=model,
+                )
+
+                assessment_evaluator = AssessmentEvaluator(
+                    llm=assessment_llm,
+                )
+
+                assessment = await assessment_evaluator.evaluate(
+                    scenario=scenario,
+                    result=result,
+                )
+
+                result = replace(
+                    result,
+                    assessment=assessment,
+                )
+
+                print()
+                print("STRUCTURED ASSESSMENT:")
+                print(assessment)
+
             runs.append(result)
 
     experiment = ExperimentResult(
@@ -142,6 +177,22 @@ async def run_scenario(
             f"{run_metrics.evidence_coverage_score:.3f}"
         )
 
+        if run_metrics.conclusion_correctness_score is not None:
+            print(
+                f"Conclusion correctness score: "
+                f"{run_metrics.conclusion_correctness_score:.3f}"
+            )
+        else:
+            print("Conclusion correctness score: N/A")
+
+        if run_metrics.evidence_grounding_score is not None:
+            print(
+                f"Evidence grounding score: "
+                f"{run_metrics.evidence_grounding_score:.3f}"
+            )
+        else:
+            print("Evidence grounding score: N/A")
+
         print()
         print("FINAL ANSWER:")
         print(result.final_answer)
@@ -157,6 +208,23 @@ async def run_scenario(
         f"Mean evidence coverage score: "
         f"{metrics.mean_evidence_coverage_score:.3f}"
     )
+
+    if metrics.mean_conclusion_correctness_score is not None:
+        print(
+            f"Mean conclusion correctness score: "
+            f"{metrics.mean_conclusion_correctness_score:.3f}"
+        )
+    else:
+        print("Mean conclusion correctness score: N/A")
+
+    if metrics.mean_evidence_grounding_score is not None:
+        print(
+            f"Mean evidence grounding score: "
+            f"{metrics.mean_evidence_grounding_score:.3f}"
+        )
+    else:
+        print("Mean evidence grounding score: N/A")
+
     print(f"Mean steps: {metrics.mean_steps:.2f}")
     print(
         f"Mean execution time: "

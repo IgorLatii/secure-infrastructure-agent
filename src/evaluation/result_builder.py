@@ -36,13 +36,19 @@ def build_evaluation_result(
         if event.event_type == "tool_completed"
     )
 
+    completed_events = [
+        event
+        for event in events
+        if event.event_type == "tool_completed"
+    ]
+
     evidence = tuple(
         CollectedEvidence(
+            evidence_id=f"E{index}",
             tool_name=event.data["tool_name"],
             content=event.data["content"],
         )
-        for event in events
-        if event.event_type == "tool_completed"
+        for index, event in enumerate(completed_events, start=1)
     )
 
     started_at = datetime.fromisoformat(run_started.timestamp)

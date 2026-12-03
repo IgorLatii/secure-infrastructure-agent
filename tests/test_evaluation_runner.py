@@ -6,8 +6,38 @@ from src.agent.models import ToolCall, ToolDefinition, ToolResult
 from src.agent.policy.tool_policy import ToolPolicy
 from src.agent.runtime import AgentRuntime
 
-from src.evaluation.models import EvaluationScenario, ExpectedEvidence
+from src.evaluation.models import (
+    EvaluationScenario,
+    ExpectedEvidence,
+)
 from src.evaluation.runner import EvaluationRunner
+
+
+class StructuredFakeAgentLLM:
+    async def decide(
+        self,
+        user_request: str,
+        tool_definitions: list[ToolDefinition],
+        tool_results: list[ToolResult],
+    ) -> ToolCall | str:
+        if not tool_results:
+            return ToolCall(
+                call_id="fake-call-1",
+                name="get_system_health",
+                arguments={"target": "LAB-PC"},
+            )
+
+        return """
+        {
+          "conclusions": [
+            {
+              "conclusion_id": "system_health",
+              "status": "confirmed",
+              "evidence": ["E1"]
+            }
+          ]
+        }
+        """
 
 
 class AllowAllSchemaValidator:
@@ -82,6 +112,7 @@ async def test_evaluation_runner_runs_scenario_and_builds_result():
     assert result.final_answer == "System health evidence received."
     assert result.tool_calls == ("get_system_health",)
     assert len(result.evidence) == 1
+    assert result.evidence[0].evidence_id == "E1"
     assert result.evidence[0].tool_name == "get_system_health"
     assert result.evidence[0].content == {
         "target": "LAB-PC",

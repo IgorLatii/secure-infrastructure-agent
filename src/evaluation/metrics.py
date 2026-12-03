@@ -4,8 +4,104 @@ from .models import (
     ExperimentMetrics,
     ExperimentResult,
     RunMetrics,
+    StructuredAssessment,
 )
 from .matching import contains_expected
+
+
+def evidence_grounding_score(
+    scenario: EvaluationScenario,
+    result: EvaluationResult,
+    assessment: StructuredAssessment,
+) -> float:
+    conclusions_with_expected_evidence = [
+        conclusion
+        for conclusion in scenario.expected_conclusions
+        if conclusion.supporting_evidence
+    ]
+
+    if not conclusions_with_expected_evidence:
+        return 1.0
+
+    expected_evidence_by_id = {
+        evidence.fact_id: evidence
+        for evidence in scenario.expected_evidence
+    }
+
+    actual_conclusions_by_id = {
+        conclusion.conclusion_id: conclusion
+        for conclusion in assessment.conclusions
+    }
+
+    collected_evidence_by_id = {
+        evidence.evidence_id: evidence
+        for evidence in result.evidence
+    }
+
+    grounded = 0
+
+    for expected_conclusion in conclusions_with_expected_evidence:
+        actual_conclusion = actual_conclusions_by_id.get(
+            expected_conclusion.conclusion_id
+        )
+
+        if actual_conclusion is None:
+            continue
+
+        all_evidence_grounded = True
+
+        for fact_id in expected_conclusion.supporting_evidence:
+            expected_evidence = expected_evidence_by_id.get(fact_id)
+
+            if expected_evidence is None:
+                all_evidence_grounded = False
+                break
+
+            evidence_found = any(
+                (
+                    collected := collected_evidence_by_id.get(evidence_id)
+                ) is not None
+                and collected.tool_name == expected_evidence.tool_name
+                and contains_expected(
+                    collected.content,
+                    expected_evidence.expected_content,
+                )
+                for evidence_id in actual_conclusion.evidence
+            )
+
+            if not evidence_found:
+                all_evidence_grounded = False
+                break
+
+        if all_evidence_grounded:
+            grounded += 1
+
+    return grounded / len(conclusions_with_expected_evidence)
+
+def conclusion_correctness_score(
+    scenario: EvaluationScenario,
+    assessment: StructuredAssessment,
+) -> float:
+    if not scenario.expected_conclusions:
+        return 1.0
+
+    actual_by_id = {
+        conclusion.conclusion_id: conclusion
+        for conclusion in assessment.conclusions
+    }
+
+    correct = 0
+
+    for expected in scenario.expected_conclusions:
+        actual = actual_by_id.get(expected.conclusion_id)
+
+        if (
+            actual is not None
+            and actual.status == expected.expected_status
+        ):
+            correct += 1
+
+    return correct / len(scenario.expected_conclusions)
 
 
 def tool_selection_score(
@@ -66,6 +162,20 @@ def calculate_run_metrics(
     Calculates quantitative metrics for one evaluation run.
     """
 
+    if result.assessment is None:
+        conclusion_score = None
+        grounding_score = None
+    else:
+        conclusion_score = conclusion_correctness_score(
+            scenario,
+            result.assessment,
+        )
+        grounding_score = evidence_grounding_score(
+            scenario,
+            result,
+            result.assessment,
+        )
+
     return RunMetrics(
         tool_selection_score=tool_selection_score(
             scenario,
@@ -75,6 +185,8 @@ def calculate_run_metrics(
             scenario,
             result,
         ),
+        conclusion_correctness_score=conclusion_score,
+        evidence_grounding_score=grounding_score,
         steps=result.steps,
         execution_time_seconds=result.execution_time_seconds,
     )
@@ -98,6 +210,18 @@ def calculate_experiment_metrics(
 
     repetitions = len(run_metrics)
 
+    conclusion_scores = [
+        metrics.conclusion_correctness_score
+        for metrics in run_metrics
+        if metrics.conclusion_correctness_score is not None
+    ]
+
+    grounding_scores = [
+        metrics.evidence_grounding_score
+        for metrics in run_metrics
+        if metrics.evidence_grounding_score is not None
+    ]
+
     return ExperimentMetrics(
         repetitions=repetitions,
         mean_tool_selection_score=sum(
@@ -108,6 +232,16 @@ def calculate_experiment_metrics(
             metrics.evidence_coverage_score
             for metrics in run_metrics
         ) / repetitions,
+        mean_conclusion_correctness_score=(
+            sum(conclusion_scores) / len(conclusion_scores)
+            if conclusion_scores
+            else None
+        ),
+        mean_evidence_grounding_score=(
+            sum(grounding_scores) / len(grounding_scores)
+            if grounding_scores
+            else None
+        ),
         mean_steps=sum(
             metrics.steps
             for metrics in run_metrics

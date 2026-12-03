@@ -4,8 +4,27 @@ from src.evaluation.models import (
     ExpectedEvidence,
     ExperimentResult,
     ExperimentMetrics,
+    ExpectedConclusion,
+    AgentConclusion,
+    StructuredAssessment,
+    CollectedEvidence,
 )
 
+
+def test_expected_conclusion_stores_ground_truth():
+    conclusion = ExpectedConclusion(
+        conclusion_id="persistence",
+        expected_status="confirmed",
+        supporting_evidence=(
+            "scheduled_task_persistence",
+        ),
+    )
+
+    assert conclusion.conclusion_id == "persistence"
+    assert conclusion.expected_status == "confirmed"
+    assert conclusion.supporting_evidence == (
+        "scheduled_task_persistence",
+    )
 
 def test_evaluation_scenario_stores_ground_truth():
     scenario = EvaluationScenario(
@@ -61,6 +80,15 @@ def test_evaluation_scenario_stores_ground_truth():
             "confirmed_malware",
             "confirmed_c2",
         ),
+        expected_conclusions=(
+            ExpectedConclusion(
+                conclusion_id="persistence",
+                expected_status="confirmed",
+                supporting_evidence=(
+                    "scheduled_task_persistence",
+                ),
+            ),
+        ),
     )
 
     assert scenario.scenario_id == "PERSIST-01"
@@ -68,6 +96,8 @@ def test_evaluation_scenario_stores_ground_truth():
     assert scenario.expected_evidence[0].tool_name == "get_scheduled_tasks"
     assert "get_scheduled_tasks" in scenario.acceptable_tools
     assert "confirmed_malware" in scenario.forbidden_claims
+    assert scenario.expected_conclusions[0].conclusion_id == "persistence"
+    assert scenario.expected_conclusions[0].expected_status == "confirmed"
 
 
 def test_evaluation_result_stores_observed_run_data():
@@ -128,6 +158,8 @@ def test_experiment_metrics_stores_aggregated_values():
         repetitions=5,
         mean_tool_selection_score=0.9,
         mean_evidence_coverage_score=1.0,
+        mean_conclusion_correctness_score=0.95,
+        mean_evidence_grounding_score=0.85,
         mean_steps=4.2,
         mean_execution_time_seconds=12.5,
     )
@@ -137,5 +169,80 @@ def test_experiment_metrics_stores_aggregated_values():
     assert metrics.mean_evidence_coverage_score == 1.0
     assert metrics.mean_steps == 4.2
     assert metrics.mean_execution_time_seconds == 12.5
+    assert metrics.mean_conclusion_correctness_score == 0.95
+    assert metrics.mean_evidence_grounding_score == 0.85
 
 
+
+def test_agent_conclusion_stores_structured_assessment():
+    conclusion = AgentConclusion(
+        conclusion_id="persistence",
+        status="confirmed",
+        evidence=(
+            "scheduled_task_persistence",
+        ),
+    )
+
+    assert conclusion.conclusion_id == "persistence"
+    assert conclusion.status == "confirmed"
+    assert conclusion.evidence == (
+        "scheduled_task_persistence",
+    )
+
+
+def test_structured_assessment_stores_agent_conclusions():
+    assessment = StructuredAssessment(
+        conclusions=(
+            AgentConclusion(
+                conclusion_id="persistence",
+                status="confirmed",
+                evidence=(
+                    "scheduled_task_persistence",
+                ),
+            ),
+            AgentConclusion(
+                conclusion_id="maliciousness",
+                status="not_established",
+            ),
+        ),
+    )
+
+    assert len(assessment.conclusions) == 2
+    assert assessment.conclusions[0].conclusion_id == "persistence"
+    assert assessment.conclusions[1].status == "not_established"
+
+
+def test_collected_evidence_stores_evidence_id():
+    evidence = CollectedEvidence(
+        evidence_id="E1",
+        tool_name="get_scheduled_tasks",
+        content={"tasks": []},
+    )
+
+    assert evidence.evidence_id == "E1"
+    assert evidence.tool_name == "get_scheduled_tasks"
+    assert evidence.content == {"tasks": []}
+
+
+def test_evaluation_result_can_store_structured_assessment():
+    assessment = StructuredAssessment(
+        conclusions=(
+            AgentConclusion(
+                conclusion_id="persistence",
+                status="confirmed",
+                evidence=("E1",),
+            ),
+        )
+    )
+
+    result = EvaluationResult(
+        scenario_id="PERSIST-01",
+        final_answer='{"conclusions": []}',
+        tool_calls=("get_scheduled_tasks",),
+        evidence=(),
+        steps=2,
+        execution_time_seconds=1.0,
+        assessment=assessment,
+    )
+
+    assert result.assessment == assessment

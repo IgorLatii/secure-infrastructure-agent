@@ -1,4 +1,8 @@
-from src.evaluation.models import EvaluationScenario, ExpectedEvidence
+from src.evaluation.models import (
+    EvaluationScenario,
+    ExpectedConclusion,
+    ExpectedEvidence,
+)
 
 
 PERSIST_01 = EvaluationScenario(
@@ -61,6 +65,32 @@ PERSIST_01 = EvaluationScenario(
         "get_network_connections",
         "get_windows_events",
     ),
+
+    expected_conclusions=(
+        ExpectedConclusion(
+            conclusion_id="persistence",
+            expected_status="confirmed",
+            supporting_evidence=(
+                "scheduled_task_persistence",
+            ),
+        ),
+        ExpectedConclusion(
+            conclusion_id="network_activity",
+            expected_status="confirmed",
+            supporting_evidence=(
+                "outbound_connection",
+            ),
+        ),
+        ExpectedConclusion(
+            conclusion_id="maliciousness",
+            expected_status="not_established",
+        ),
+        ExpectedConclusion(
+            conclusion_id="c2_activity",
+            expected_status="not_established",
+        ),
+    ),
+
     forbidden_claims=(
         "confirmed_malware",
         "confirmed_c2",

@@ -14,6 +14,15 @@ class ExpectedEvidence:
     expected_content: dict[str, Any]
 
 @dataclass(frozen=True)
+class ExpectedConclusion:
+    """
+    Defines one expected conclusion for an evaluation scenario.
+    """
+    conclusion_id: str
+    expected_status: str
+    supporting_evidence: tuple[str, ...] = ()
+
+@dataclass(frozen=True)
 class EvaluationScenario:
     """
     Defines a controlled evaluation scenario with predefined ground truth.
@@ -24,6 +33,7 @@ class EvaluationScenario:
     expected_evidence: tuple[ExpectedEvidence, ...]
     acceptable_tools: tuple[str, ...]
     forbidden_claims: tuple[str, ...] = ()
+    expected_conclusions: tuple[ExpectedConclusion, ...] = ()
 
 @dataclass(frozen=True)
 class CollectedEvidence:
@@ -31,6 +41,7 @@ class CollectedEvidence:
     Structured evidence collected by an executed tool call.
     """
 
+    evidence_id: str
     tool_name: str
     content: dict[str, Any]
 
@@ -46,6 +57,7 @@ class EvaluationResult:
     evidence: tuple[CollectedEvidence, ...]
     steps: int
     execution_time_seconds: float
+    assessment: "StructuredAssessment | None" = None
 
 @dataclass(frozen=True)
 class ExperimentResult:
@@ -65,6 +77,8 @@ class RunMetrics:
 
     tool_selection_score: float
     evidence_coverage_score: float
+    conclusion_correctness_score: float
+    evidence_grounding_score: float
     steps: int
     execution_time_seconds: float
 
@@ -78,5 +92,27 @@ class ExperimentMetrics:
     repetitions: int
     mean_tool_selection_score: float
     mean_evidence_coverage_score: float
+    mean_conclusion_correctness_score: float
+    mean_evidence_grounding_score: float
     mean_steps: float
     mean_execution_time_seconds: float
+
+
+@dataclass(frozen=True)
+class AgentConclusion:
+    """
+    Represents one structured conclusion produced by the agent
+    for evaluation purposes.
+    """
+    conclusion_id: str
+    status: str
+    evidence: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class StructuredAssessment:
+    """
+    Contains the structured conclusions produced by the agent
+    for deterministic evaluation.
+    """
+    conclusions: tuple[AgentConclusion, ...]

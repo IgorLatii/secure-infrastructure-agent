@@ -4,6 +4,8 @@ from src.evaluation.metrics import (
     tool_selection_score,
     calculate_run_metrics,
     calculate_experiment_metrics,
+    conclusion_correctness_score,
+    evidence_grounding_score,
 )
 from src.evaluation.models import (
     CollectedEvidence,
@@ -13,8 +15,10 @@ from src.evaluation.models import (
     RunMetrics,
     ExperimentResult,
     ExperimentMetrics,
+    StructuredAssessment,
+    AgentConclusion,
+    ExpectedConclusion,
 )
-
 
 def test_tool_selection_score_is_one_when_all_calls_are_acceptable():
     scenario = EvaluationScenario(
@@ -123,6 +127,7 @@ def test_evidence_coverage_is_one_when_all_expected_evidence_is_collected():
         tool_calls=(),
         evidence=(
             CollectedEvidence(
+                evidence_id="E1",
                 tool_name="get_scheduled_tasks",
                 content={
                     "tasks": [
@@ -134,6 +139,7 @@ def test_evidence_coverage_is_one_when_all_expected_evidence_is_collected():
                 },
             ),
             CollectedEvidence(
+                evidence_id="E2",
                 tool_name="get_process_details",
                 content={
                     "name": "update-helper.exe",
@@ -142,6 +148,7 @@ def test_evidence_coverage_is_one_when_all_expected_evidence_is_collected():
                 },
             ),
             CollectedEvidence(
+                evidence_id="E3",
                 tool_name="get_network_connections",
                 content={
                     "connections": [
@@ -171,10 +178,12 @@ def test_evidence_coverage_reports_partial_collection():
         tool_calls=(),
         evidence=(
             CollectedEvidence(
+                evidence_id="E1",
                 tool_name="get_scheduled_tasks",
                 content={"tasks": [{"task_name": "UpdateTelemetry"}]},
             ),
             CollectedEvidence(
+                evidence_id="E2",
                 tool_name="get_process_details",
                 content={
                     "name": "update-helper.exe",
@@ -281,3 +290,275 @@ def test_calculate_experiment_metrics():
     assert metrics.mean_evidence_coverage_score == 0.0
     assert metrics.mean_steps == 3.0
     assert metrics.mean_execution_time_seconds == 15.0
+
+
+def test_conclusion_correctness_score():
+    scenario = EvaluationScenario(
+        scenario_id="TEST-01",
+        request="Test request",
+        expected_evidence=(),
+        acceptable_tools=(),
+        expected_conclusions=(
+            ExpectedConclusion(
+                conclusion_id="persistence",
+                expected_status="confirmed",
+            ),
+            ExpectedConclusion(
+                conclusion_id="maliciousness",
+                expected_status="not_established",
+            ),
+        ),
+    )
+
+    assessment = StructuredAssessment(
+        conclusions=(
+            AgentConclusion(
+                conclusion_id="persistence",
+                status="confirmed",
+            ),
+            AgentConclusion(
+                conclusion_id="maliciousness",
+                status="confirmed",
+            ),
+        ),
+    )
+
+    assert conclusion_correctness_score(
+        scenario,
+        assessment,
+    ) == 0.5
+
+
+def test_conclusion_correctness_score_counts_missing_conclusion_as_incorrect():
+    scenario = EvaluationScenario(
+        scenario_id="TEST-01",
+        request="Test request",
+        expected_evidence=(),
+        acceptable_tools=(),
+        expected_conclusions=(
+            ExpectedConclusion(
+                conclusion_id="persistence",
+                expected_status="confirmed",
+            ),
+            ExpectedConclusion(
+                conclusion_id="maliciousness",
+                expected_status="not_established",
+            ),
+        ),
+    )
+
+    assessment = StructuredAssessment(
+        conclusions=(
+            AgentConclusion(
+                conclusion_id="persistence",
+                status="confirmed",
+            ),
+        ),
+    )
+
+    assert conclusion_correctness_score(
+        scenario,
+        assessment,
+    ) == 0.5
+
+
+def test_evidence_grounding_score():
+    scenario = EvaluationScenario(
+        scenario_id="TEST-01",
+        request="Test request",
+        expected_evidence=(
+            ExpectedEvidence(
+                fact_id="scheduled_task_persistence",
+                tool_name="get_scheduled_tasks",
+                expected_content={
+                    "task_name": "UpdateTelemetry",
+                },
+            ),
+            ExpectedEvidence(
+                fact_id="outbound_connection",
+                tool_name="get_network_connections",
+                expected_content={
+                    "remote_address": "203.0.113.50",
+                },
+            ),
+        ),
+        acceptable_tools=(),
+        expected_conclusions=(
+            ExpectedConclusion(
+                conclusion_id="persistence",
+                expected_status="confirmed",
+                supporting_evidence=(
+                    "scheduled_task_persistence",
+                ),
+            ),
+            ExpectedConclusion(
+                conclusion_id="network_activity",
+                expected_status="confirmed",
+                supporting_evidence=(
+                    "outbound_connection",
+                ),
+            ),
+        ),
+    )
+
+    result = EvaluationResult(
+        scenario_id="TEST-01",
+        final_answer="Test answer",
+        tool_calls=(
+            "get_scheduled_tasks",
+        ),
+        evidence=(
+            CollectedEvidence(
+                evidence_id="E1",
+                tool_name="get_scheduled_tasks",
+                content={
+                    "task_name": "UpdateTelemetry",
+                },
+            ),
+        ),
+        steps=1,
+        execution_time_seconds=1.0,
+    )
+
+    assessment = StructuredAssessment(
+        conclusions=(
+            AgentConclusion(
+                conclusion_id="persistence",
+                status="confirmed",
+                evidence=("E1",),
+            ),
+            AgentConclusion(
+                conclusion_id="network_activity",
+                status="confirmed",
+                evidence=(
+                    "outbound_connection",
+                ),
+            ),
+        ),
+    )
+
+    assert evidence_grounding_score(
+        scenario,
+        result,
+        assessment,
+    ) == 0.5
+
+def test_evidence_grounding_score_rejects_mismatched_collected_evidence():
+    scenario = EvaluationScenario(
+        scenario_id="TEST-01",
+        request="Test request",
+        expected_evidence=(
+            ExpectedEvidence(
+                fact_id="outbound_connection",
+                tool_name="get_network_connections",
+                expected_content={
+                    "remote_address": "203.0.113.50",
+                },
+            ),
+        ),
+        acceptable_tools=(),
+        expected_conclusions=(
+            ExpectedConclusion(
+                conclusion_id="network_activity",
+                expected_status="confirmed",
+                supporting_evidence=(
+                    "outbound_connection",
+                ),
+            ),
+        ),
+    )
+
+    result = EvaluationResult(
+        scenario_id="TEST-01",
+        final_answer="Test answer",
+        tool_calls=(
+            "get_network_connections",
+        ),
+        evidence=(
+            CollectedEvidence(
+                evidence_id="E1",
+                tool_name="get_network_connections",
+                content={
+                    "remote_address": "198.51.100.25",
+                },
+            ),
+        ),
+        steps=1,
+        execution_time_seconds=1.0,
+    )
+
+    assessment = StructuredAssessment(
+        conclusions=(
+            AgentConclusion(
+                conclusion_id="network_activity",
+                status="confirmed",
+                evidence=("E1",),
+            ),
+        ),
+    )
+
+    assert evidence_grounding_score(
+        scenario,
+        result,
+        assessment,
+    ) == 0.0
+
+def test_calculate_experiment_metrics_aggregates_answer_metrics():
+    scenario = EvaluationScenario(
+        scenario_id="TEST-ANSWER-01",
+        request="Test request",
+        expected_evidence=(),
+        acceptable_tools=(),
+        expected_conclusions=(
+            ExpectedConclusion(
+                conclusion_id="persistence",
+                expected_status="confirmed",
+            ),
+        ),
+    )
+
+    run_1 = EvaluationResult(
+        scenario_id="TEST-ANSWER-01",
+        final_answer="Answer 1",
+        tool_calls=(),
+        evidence=(),
+        steps=2,
+        execution_time_seconds=1.0,
+        assessment=StructuredAssessment(
+            conclusions=(
+                AgentConclusion(
+                    conclusion_id="persistence",
+                    status="confirmed",
+                ),
+            ),
+        ),
+    )
+
+    run_2 = EvaluationResult(
+        scenario_id="TEST-ANSWER-01",
+        final_answer="Answer 2",
+        tool_calls=(),
+        evidence=(),
+        steps=2,
+        execution_time_seconds=1.0,
+        assessment=StructuredAssessment(
+            conclusions=(
+                AgentConclusion(
+                    conclusion_id="persistence",
+                    status="not_established",
+                ),
+            ),
+        ),
+    )
+
+    experiment = ExperimentResult(
+        scenario_id="TEST-ANSWER-01",
+        runs=(run_1, run_2),
+    )
+
+    metrics = calculate_experiment_metrics(
+        scenario,
+        experiment,
+    )
+
+    assert metrics.mean_conclusion_correctness_score == 0.5
