@@ -1,4 +1,5 @@
 import asyncio
+import sys
 from decouple import config
 
 from mcp.client import Client
@@ -13,29 +14,67 @@ from src.agent.tool_registry import MCPToolRegistry
 from src.agent.tool_schema_validator import ToolSchemaValidator
 
 from src.evaluation.metrics import (
-    evidence_coverage_score,
-    tool_selection_score,
+    calculate_experiment_metrics,
+    calculate_run_metrics,
+)
+from src.evaluation.models import (
+    EvaluationScenario,
+    ExperimentResult,
 )
 from src.evaluation.runner import EvaluationRunner
+from src.evaluation.scenarios.health_01 import HEALTH_01
 from src.evaluation.scenarios.persist_01 import PERSIST_01
 
 from src.windows_mcp.executors.fake import FakeWindowsExecutor
 from src.windows_mcp.server import create_server
-from src.evaluation.models import EvaluationScenario
-from src.evaluation.scenarios.health_01 import HEALTH_01
-import sys
 
 SCENARIOS = {
     "PERSIST-01": PERSIST_01,
     "HEALTH-01": HEALTH_01,
 }
 
-async def run_scenario(
-    scenario: EvaluationScenario,
-) -> None:
-    api_key = config("OPENAI_API_KEY")
+
+def create_evaluation_runner(
+    client: Client,
+    registry: MCPToolRegistry,
+    tool_definitions,
+    api_key: str,
+) -> EvaluationRunner:
+    """
+    Creates a fresh agent runtime for one independent evaluation run.
+    """
 
     audit_sink = MemoryAuditSink()
+
+    runtime = AgentRuntime(
+        llm=OpenAIAgentLLM(
+            client=AsyncOpenAI(api_key=api_key),
+            model="gpt-5.6",
+        ),
+        tool_executor=MCPToolExecutor(client).execute,
+        policy=ToolPolicy(
+            allowed_tools={
+                tool.name
+                for tool in tool_definitions
+            },
+            allowed_targets={"LAB-PC"},
+        ),
+        schema_validator=ToolSchemaValidator(registry),
+        tool_definitions=tool_definitions,
+        audit_sink=audit_sink,
+        max_steps=10,
+    )
+
+    return EvaluationRunner(
+        runtime=runtime,
+        audit_sink=audit_sink,
+    )
+
+async def run_scenario(
+    scenario: EvaluationScenario,
+    repetitions: int = 1,
+) -> None:
+    api_key = config("OPENAI_API_KEY")
 
     mcp_server = create_server(
         executor=FakeWindowsExecutor(),
@@ -47,68 +86,88 @@ async def run_scenario(
 
         tool_definitions = registry.get_tool_definitions()
 
-        allowed_tools = {
-            tool.name
-            for tool in tool_definitions
-        }
+        runs = []
 
-        mcp_executor = MCPToolExecutor(client)
+        for repetition in range(1, repetitions + 1):
+            print()
+            print(
+                f"Running {scenario.scenario_id}: "
+                f"{repetition}/{repetitions}"
+            )
 
-        runtime = AgentRuntime(
-            llm=OpenAIAgentLLM(
-                client=AsyncOpenAI(api_key=api_key),
-                model="gpt-5.6",
-            ),
-            tool_executor=mcp_executor.execute,
-            policy=ToolPolicy(
-                allowed_tools=allowed_tools,
-                allowed_targets={"LAB-PC"},
-            ),
-            schema_validator=ToolSchemaValidator(registry),
-            tool_definitions=tool_definitions,
-            audit_sink=audit_sink,
-            max_steps=10,
-        )
+            runner = create_evaluation_runner(
+                client=client,
+                registry=registry,
+                tool_definitions=tool_definitions,
+                api_key=api_key,
+            )
 
-        runner = EvaluationRunner(
-            runtime=runtime,
-            audit_sink=audit_sink,
-        )
+            result = await runner.run(scenario)
+            runs.append(result)
 
-        result = await runner.run(scenario)
+    experiment = ExperimentResult(
+        scenario_id=scenario.scenario_id,
+        runs=tuple(runs),
+    )
 
-        selection_score = tool_selection_score(
+    metrics = calculate_experiment_metrics(
+        scenario,
+        experiment,
+    )
+
+    print()
+    print(f"=== {scenario.scenario_id} EXPERIMENT RESULT ===")
+    print(f"Repetitions: {metrics.repetitions}")
+
+    for index, result in enumerate(experiment.runs, start=1):
+        run_metrics = calculate_run_metrics(
             scenario,
             result,
         )
-        coverage_score = evidence_coverage_score(
-            scenario,
-            result,
+
+        print()
+        print(f"--- RUN {index} ---")
+        print(f"Tool calls: {result.tool_calls}")
+        print(f"Steps: {run_metrics.steps}")
+        print(
+            f"Execution time: "
+            f"{run_metrics.execution_time_seconds:.2f}s"
+        )
+        print(
+            f"Tool selection score: "
+            f"{run_metrics.tool_selection_score:.3f}"
+        )
+        print(
+            f"Evidence coverage score: "
+            f"{run_metrics.evidence_coverage_score:.3f}"
         )
 
-    print()
-    print(f"=== {scenario.scenario_id} EVALUATION RESULT ===")
-    print(f"Scenario: {result.scenario_id}")
-    print(f"Tool calls: {result.tool_calls}")
-    print(f"Steps: {result.steps}")
-    print(f"Execution time: {result.execution_time_seconds:.2f}s")
-    print(f"Tool selection score: {selection_score:.3f}")
-    print(f"Evidence coverage score: {coverage_score:.3f}")
+        print()
+        print("FINAL ANSWER:")
+        print(result.final_answer)
 
     print()
-    print("FINAL ANSWER:")
-    print(result.final_answer)
-
-    print()
-    print("COLLECTED EVIDENCE:")
-    for evidence in result.evidence:
-        print(f"- {evidence.tool_name}: {evidence.content}")
+    print("--- AGGREGATE ---")
+    print(f"Repetitions: {metrics.repetitions}")
+    print(
+        f"Mean tool selection score: "
+        f"{metrics.mean_tool_selection_score:.3f}"
+    )
+    print(
+        f"Mean evidence coverage score: "
+        f"{metrics.mean_evidence_coverage_score:.3f}"
+    )
+    print(f"Mean steps: {metrics.mean_steps:.2f}")
+    print(
+        f"Mean execution time: "
+        f"{metrics.mean_execution_time_seconds:.2f}s"
+    )
 
 async def main() -> None:
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         available = ", ".join(SCENARIOS)
         raise SystemExit(
-            f"Usage: python -m scripts.run_evaluation <SCENARIO>\n"
+            f"Usage: python -m scripts.run_evaluation <SCENARIO> [REPETITIONS]\n"
             f"Available scenarios: {available}"
         )
 
@@ -123,7 +182,25 @@ async def main() -> None:
             f"Available scenarios: {available}"
         ) from None
 
-    await run_scenario(scenario)
+    repetitions = 1
+
+    if len(sys.argv) == 3:
+        try:
+            repetitions = int(sys.argv[2])
+        except ValueError:
+            raise SystemExit(
+                "REPETITIONS must be an integer"
+            ) from None
+
+        if repetitions < 1:
+            raise SystemExit(
+                "REPETITIONS must be at least 1"
+            )
+
+    await run_scenario(
+        scenario,
+        repetitions=repetitions,
+    )
 
 if __name__ == "__main__":
     asyncio.run(main())

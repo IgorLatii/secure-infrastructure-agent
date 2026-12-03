@@ -1,4 +1,10 @@
-from .models import EvaluationResult, EvaluationScenario
+from .models import (
+    EvaluationResult,
+    EvaluationScenario,
+    ExperimentMetrics,
+    ExperimentResult,
+    RunMetrics,
+)
 from .matching import contains_expected
 
 
@@ -50,3 +56,64 @@ def evidence_coverage_score(
             matched += 1
 
     return matched / len(scenario.expected_evidence)
+
+
+def calculate_run_metrics(
+    scenario: EvaluationScenario,
+    result: EvaluationResult,
+) -> RunMetrics:
+    """
+    Calculates quantitative metrics for one evaluation run.
+    """
+
+    return RunMetrics(
+        tool_selection_score=tool_selection_score(
+            scenario,
+            result,
+        ),
+        evidence_coverage_score=evidence_coverage_score(
+            scenario,
+            result,
+        ),
+        steps=result.steps,
+        execution_time_seconds=result.execution_time_seconds,
+    )
+
+
+def calculate_experiment_metrics(
+    scenario: EvaluationScenario,
+    experiment: ExperimentResult,
+) -> ExperimentMetrics:
+    """
+    Calculates aggregated metrics across repeated evaluation runs.
+    """
+
+    if not experiment.runs:
+        raise ValueError("experiment must contain at least one run")
+
+    run_metrics = tuple(
+        calculate_run_metrics(scenario, run)
+        for run in experiment.runs
+    )
+
+    repetitions = len(run_metrics)
+
+    return ExperimentMetrics(
+        repetitions=repetitions,
+        mean_tool_selection_score=sum(
+            metrics.tool_selection_score
+            for metrics in run_metrics
+        ) / repetitions,
+        mean_evidence_coverage_score=sum(
+            metrics.evidence_coverage_score
+            for metrics in run_metrics
+        ) / repetitions,
+        mean_steps=sum(
+            metrics.steps
+            for metrics in run_metrics
+        ) / repetitions,
+        mean_execution_time_seconds=sum(
+            metrics.execution_time_seconds
+            for metrics in run_metrics
+        ) / repetitions,
+    )

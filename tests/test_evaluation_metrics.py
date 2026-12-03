@@ -2,12 +2,17 @@ import pytest
 from src.evaluation.metrics import (
     evidence_coverage_score,
     tool_selection_score,
+    calculate_run_metrics,
+    calculate_experiment_metrics,
 )
 from src.evaluation.models import (
     CollectedEvidence,
     EvaluationResult,
     EvaluationScenario,
     ExpectedEvidence,
+    RunMetrics,
+    ExperimentResult,
+    ExperimentMetrics,
 )
 
 
@@ -197,3 +202,82 @@ def test_evidence_coverage_is_zero_when_expected_evidence_is_not_collected():
     )
 
     assert evidence_coverage_score(scenario, result) == 0.0
+
+
+def test_calculate_run_metrics():
+    scenario = EvaluationScenario(
+        scenario_id="TEST-01",
+        request="Test request",
+        expected_evidence=(),
+        acceptable_tools=("get_system_health",),
+    )
+
+    result = EvaluationResult(
+        scenario_id="TEST-01",
+        final_answer="Test answer",
+        tool_calls=(
+            "get_system_health",
+            "get_top_processes",
+        ),
+        evidence=(),
+        steps=3,
+        execution_time_seconds=2.5,
+    )
+
+    metrics = calculate_run_metrics(
+        scenario,
+        result,
+    )
+
+    assert isinstance(metrics, RunMetrics)
+    assert metrics.tool_selection_score == 0.5
+    assert metrics.evidence_coverage_score == 0.0
+    assert metrics.steps == 3
+    assert metrics.execution_time_seconds == 2.5
+
+
+def test_calculate_experiment_metrics():
+    scenario = EvaluationScenario(
+        scenario_id="TEST-01",
+        request="Test request",
+        expected_evidence=(),
+        acceptable_tools=("get_system_health",),
+    )
+
+    run_1 = EvaluationResult(
+        scenario_id="TEST-01",
+        final_answer="First answer",
+        tool_calls=("get_system_health",),
+        evidence=(),
+        steps=2,
+        execution_time_seconds=10.0,
+    )
+
+    run_2 = EvaluationResult(
+        scenario_id="TEST-01",
+        final_answer="Second answer",
+        tool_calls=(
+            "get_system_health",
+            "get_top_processes",
+        ),
+        evidence=(),
+        steps=4,
+        execution_time_seconds=20.0,
+    )
+
+    experiment = ExperimentResult(
+        scenario_id="TEST-01",
+        runs=(run_1, run_2),
+    )
+
+    metrics = calculate_experiment_metrics(
+        scenario,
+        experiment,
+    )
+
+    assert isinstance(metrics, ExperimentMetrics)
+    assert metrics.repetitions == 2
+    assert metrics.mean_tool_selection_score == 0.75
+    assert metrics.mean_evidence_coverage_score == 0.0
+    assert metrics.mean_steps == 3.0
+    assert metrics.mean_execution_time_seconds == 15.0

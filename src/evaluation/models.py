@@ -46,3 +46,37 @@ class EvaluationResult:
     evidence: tuple[CollectedEvidence, ...]
     steps: int
     execution_time_seconds: float
+
+@dataclass(frozen=True)
+class ExperimentResult:
+    """
+    Captures repeated independent runs of one evaluation scenario.
+    """
+
+    scenario_id: str
+    runs: tuple[EvaluationResult, ...]
+
+
+@dataclass(frozen=True)
+class RunMetrics:
+    """
+    Quantitative metrics calculated for one evaluation run.
+    """
+
+    tool_selection_score: float
+    evidence_coverage_score: float
+    steps: int
+    execution_time_seconds: float
+
+
+@dataclass(frozen=True)
+class ExperimentMetrics:
+    """
+    Aggregated quantitative metrics for repeated evaluation runs.
+    """
+
+    repetitions: int
+    mean_tool_selection_score: float
+    mean_evidence_coverage_score: float
+    mean_steps: float
+    mean_execution_time_seconds: float
