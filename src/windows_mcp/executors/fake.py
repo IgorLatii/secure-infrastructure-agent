@@ -30,6 +30,12 @@ class FakeWindowsExecutor(WindowsExecutor):
     a real Windows host.
     """
 
+    def __init__(self, profile: str = "suspicious"):
+        if profile not in {"suspicious", "benign"}:
+            raise ValueError(f"Unknown fake environment profile: {profile}")
+
+        self._profile = profile
+
     def execute(
         self,
         target: str,
@@ -118,7 +124,8 @@ class FakeWindowsExecutor(WindowsExecutor):
             event_ids = parameters.get("event_ids")
 
             if (
-                    log_name == "Security"
+                    self._profile == "suspicious"
+                    and log_name == "Security"
                     and (
                     event_ids is None
                     or 4698 in event_ids
@@ -174,6 +181,12 @@ class FakeWindowsExecutor(WindowsExecutor):
                     "SCHEDULED_TASKS requires parameters"
                 )
 
+            if self._profile == "benign":
+                return ScheduledTasks(
+                    target=target,
+                    tasks=[],
+                )
+
             return ScheduledTasks(
                 target=target,
                 tasks=[
@@ -196,6 +209,12 @@ class FakeWindowsExecutor(WindowsExecutor):
             if parameters is None:
                 raise ValueError(
                     "STARTUP_ENTRIES requires parameters"
+                )
+
+            if self._profile == "benign":
+                return StartupEntries(
+                    target=target,
+                    entries=[],
                 )
 
             return StartupEntries(
@@ -221,6 +240,12 @@ class FakeWindowsExecutor(WindowsExecutor):
             if parameters is None:
                 raise ValueError(
                     "NETWORK_CONNECTIONS requires parameters"
+                )
+
+            if self._profile == "benign":
+                return NetworkConnections(
+                    target=target,
+                    connections=[],
                 )
 
             return NetworkConnections(

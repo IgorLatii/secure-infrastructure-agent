@@ -245,8 +245,14 @@ async def run_scenario(
         default="gpt-6-luna",
     )
 
+    fake_profile = (
+        "benign"
+        if scenario.scenario_id == "BENIGN-01"
+        else "suspicious"
+    )
+
     mcp_server = create_server(
-        executor=FakeWindowsExecutor(),
+        executor=FakeWindowsExecutor(profile=fake_profile),
     )
 
     async with Client(mcp_server) as client:
