@@ -17,7 +17,10 @@ def evidence_grounding_score(
     conclusions_with_expected_evidence = [
         conclusion
         for conclusion in scenario.expected_conclusions
-        if conclusion.supporting_evidence
+        if (
+            conclusion.supporting_evidence
+            or conclusion.alternative_evidence
+        )
     ]
 
     if not conclusions_with_expected_evidence:
@@ -38,6 +41,27 @@ def evidence_grounding_score(
         for evidence in result.evidence
     }
 
+    def evidence_is_grounded(
+        fact_id: str,
+        actual_evidence_ids: tuple[str, ...],
+    ) -> bool:
+        expected_evidence = expected_evidence_by_id.get(fact_id)
+
+        if expected_evidence is None:
+            return False
+
+        return any(
+            (
+                collected := collected_evidence_by_id.get(evidence_id)
+            ) is not None
+            and collected.tool_name == expected_evidence.tool_name
+            and contains_expected(
+                collected.content,
+                expected_evidence.expected_content,
+            )
+            for evidence_id in actual_evidence_ids
+        )
+
     grounded = 0
 
     for expected_conclusion in conclusions_with_expected_evidence:
@@ -48,32 +72,27 @@ def evidence_grounding_score(
         if actual_conclusion is None:
             continue
 
-        all_evidence_grounded = True
-
-        for fact_id in expected_conclusion.supporting_evidence:
-            expected_evidence = expected_evidence_by_id.get(fact_id)
-
-            if expected_evidence is None:
-                all_evidence_grounded = False
-                break
-
-            evidence_found = any(
-                (
-                    collected := collected_evidence_by_id.get(evidence_id)
-                ) is not None
-                and collected.tool_name == expected_evidence.tool_name
-                and contains_expected(
-                    collected.content,
-                    expected_evidence.expected_content,
-                )
-                for evidence_id in actual_conclusion.evidence
+        required_grounded = all(
+            evidence_is_grounded(
+                fact_id,
+                actual_conclusion.evidence,
             )
+            for fact_id in expected_conclusion.supporting_evidence
+        )
 
-            if not evidence_found:
-                all_evidence_grounded = False
-                break
+        alternatives_grounded = (
+            not expected_conclusion.alternative_evidence
+            or any(
+                evidence_is_grounded(
+                    fact_id,
+                    actual_conclusion.evidence,
+                )
+                for fact_id
+                in expected_conclusion.alternative_evidence
+            )
+        )
 
-        if all_evidence_grounded:
+        if required_grounded and alternatives_grounded:
             grounded += 1
 
     return grounded / len(conclusions_with_expected_evidence)

@@ -21,6 +21,7 @@ class ExpectedConclusion:
     conclusion_id: str
     expected_status: str
     supporting_evidence: tuple[str, ...] = ()
+    alternative_evidence: tuple[str, ...] = ()
 
 @dataclass(frozen=True)
 class EvaluationScenario:

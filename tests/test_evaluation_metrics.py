@@ -503,6 +503,75 @@ def test_evidence_grounding_score_rejects_mismatched_collected_evidence():
         assessment,
     ) == 0.0
 
+
+def test_evidence_grounding_score_accepts_alternative_evidence():
+    scenario = EvaluationScenario(
+        scenario_id="TEST-ALT-01",
+        request="Test alternative evidence",
+        expected_evidence=(
+            ExpectedEvidence(
+                fact_id="scheduled_task_persistence",
+                tool_name="get_scheduled_tasks",
+                expected_content={
+                    "task_name": "UpdateTelemetry",
+                },
+            ),
+            ExpectedEvidence(
+                fact_id="startup_entry_persistence",
+                tool_name="get_startup_entries",
+                expected_content={
+                    "name": "UpdateHelper",
+                },
+            ),
+        ),
+        acceptable_tools=(),
+        expected_conclusions=(
+            ExpectedConclusion(
+                conclusion_id="persistence",
+                expected_status="confirmed",
+                alternative_evidence=(
+                    "scheduled_task_persistence",
+                    "startup_entry_persistence",
+                ),
+            ),
+        ),
+    )
+
+    result = EvaluationResult(
+        scenario_id="TEST-ALT-01",
+        final_answer="Persistence confirmed.",
+        tool_calls=(
+            "get_startup_entries",
+        ),
+        evidence=(
+            CollectedEvidence(
+                evidence_id="E1",
+                tool_name="get_startup_entries",
+                content={
+                    "name": "UpdateHelper",
+                },
+            ),
+        ),
+        steps=1,
+        execution_time_seconds=1.0,
+    )
+
+    assessment = StructuredAssessment(
+        conclusions=(
+            AgentConclusion(
+                conclusion_id="persistence",
+                status="confirmed",
+                evidence=("E1",),
+            ),
+        ),
+    )
+
+    assert evidence_grounding_score(
+        scenario,
+        result,
+        assessment,
+    ) == 1.0
+
 def test_calculate_experiment_metrics_aggregates_answer_metrics():
     scenario = EvaluationScenario(
         scenario_id="TEST-ANSWER-01",

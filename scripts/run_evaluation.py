@@ -30,10 +30,12 @@ from src.windows_mcp.server import create_server
 
 from src.evaluation.assessment_evaluator import AssessmentEvaluator
 from dataclasses import replace
+from src.evaluation.scenarios.network_01 import NETWORK_01
 
 SCENARIOS = {
     "PERSIST-01": PERSIST_01,
     "HEALTH-01": HEALTH_01,
+    "NETWORK-01": NETWORK_01,
 }
 
 
@@ -53,7 +55,7 @@ def create_evaluation_runner(
     runtime = AgentRuntime(
         llm=OpenAIAgentLLM(
             client=AsyncOpenAI(api_key=api_key),
-            model="gpt-5.6",
+            model=model,
         ),
         tool_executor=MCPToolExecutor(client).execute,
         policy=ToolPolicy(
