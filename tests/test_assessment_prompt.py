@@ -58,3 +58,51 @@ def test_build_assessment_prompt_exposes_neutral_evidence_and_conclusion_ids():
 
     assert "confirmed_malware" not in prompt
     assert "scheduled_task_persistence" not in prompt
+
+
+def test_assessment_prompt_requires_extraction_from_final_answer():
+    scenario = EvaluationScenario(
+        scenario_id="TEST-01",
+        request="Investigate persistence",
+        expected_evidence=(),
+        acceptable_tools=(),
+        expected_conclusions=(
+            ExpectedConclusion(
+                conclusion_id="persistence",
+                expected_status="confirmed",
+            ),
+        ),
+    )
+
+    result = EvaluationResult(
+        scenario_id="TEST-01",
+        final_answer="No persistence was identified.",
+        tool_calls=(),
+        evidence=(
+            CollectedEvidence(
+                evidence_id="E1",
+                tool_name="get_scheduled_tasks",
+                content={
+                    "tasks": [
+                        {
+                            "name": "UpdateTelemetry",
+                            "enabled": True,
+                        }
+                    ]
+                },
+            ),
+        ),
+        steps=1,
+        execution_time_seconds=1.0,
+    )
+
+    prompt = build_assessment_prompt(
+        scenario=scenario,
+        result=result,
+    )
+
+    assert "Do not correct or improve the agent's answer" in prompt
+    assert (
+        "determine the status from what the agent's final answer asserts"
+        in prompt
+    )

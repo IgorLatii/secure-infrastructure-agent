@@ -22,7 +22,11 @@ def build_assessment_prompt(
     ]
 
     return (
-        "Evaluate the agent's final answer using only the collected evidence.\n\n"
+        "Evaluate what the agent's final answer actually asserts.\n"
+        "Do not correct or improve the agent's answer using the collected evidence.\n"
+        "For each conclusion ID, determine the status from what the agent's final answer asserts.\n"
+        "Use the collected evidence only to identify which evidence IDs support claims "
+        "that the agent actually made.\n\n"
         f"Conclusion IDs:\n{json.dumps(conclusion_ids, indent=2)}\n\n"
         f"Collected evidence:\n{json.dumps(evidence, indent=2)}\n\n"
         f"Agent final answer:\n{result.final_answer}\n\n"

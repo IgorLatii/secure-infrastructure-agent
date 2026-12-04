@@ -85,6 +85,11 @@ async def run_scenario(
         default="gpt-6-luna",
     )
 
+    assessment_model = config(
+        "ASSESSMENT_MODEL",
+        default="gpt-6-luna",
+    )
+
     mcp_server = create_server(
         executor=FakeWindowsExecutor(),
     )
@@ -117,7 +122,7 @@ async def run_scenario(
             if scenario.expected_conclusions:
                 assessment_llm = OpenAIAgentLLM(
                     client=AsyncOpenAI(api_key=api_key),
-                    model=model,
+                    model=assessment_model,
                 )
 
                 assessment_evaluator = AssessmentEvaluator(
