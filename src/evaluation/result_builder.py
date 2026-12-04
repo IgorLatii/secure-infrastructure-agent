@@ -9,7 +9,7 @@ def build_evaluation_result(
     events: list[AuditEvent],
 ) -> EvaluationResult:
     """
-    Builds an EvaluationResult from a completed agent audit trail.
+    Builds an EvaluationResult from an agent audit trail.
     """
 
     if not events:
@@ -20,15 +20,29 @@ def build_evaluation_result(
         None,
     )
     final_answer = next(
-        (event for event in reversed(events) if event.event_type == "final_answer"),
+        (
+            event
+            for event in reversed(events)
+            if event.event_type == "final_answer"
+        ),
+        None,
+    )
+    max_steps_exceeded = next(
+        (
+            event
+            for event in reversed(events)
+            if event.event_type == "max_steps_exceeded"
+        ),
         None,
     )
 
     if run_started is None:
         raise ValueError("Audit trail does not contain run_started")
 
-    if final_answer is None:
-        raise ValueError("Audit trail does not contain final_answer")
+    if final_answer is None and max_steps_exceeded is None:
+        raise ValueError(
+            "Audit trail does not contain a recognized terminal event"
+        )
 
     tool_calls = tuple(
         event.data["tool_name"]
@@ -52,13 +66,27 @@ def build_evaluation_result(
     )
 
     started_at = datetime.fromisoformat(run_started.timestamp)
-    finished_at = datetime.fromisoformat(final_answer.timestamp)
+
+    if final_answer is not None:
+        terminal_event = final_answer
+        final_answer_text = final_answer.data["answer"]
+        completed = True
+        failure_reason = None
+    else:
+        terminal_event = max_steps_exceeded
+        final_answer_text = None
+        completed = False
+        failure_reason = "max_steps_exceeded"
+
+    finished_at = datetime.fromisoformat(terminal_event.timestamp)
 
     return EvaluationResult(
         scenario_id=scenario_id,
-        final_answer=final_answer.data["answer"],
+        final_answer=final_answer_text,
         tool_calls=tool_calls,
-        steps=final_answer.step or 0,
+        steps=terminal_event.step or 0,
         evidence=evidence,
         execution_time_seconds=(finished_at - started_at).total_seconds(),
+        completed=completed,
+        failure_reason=failure_reason,
     )

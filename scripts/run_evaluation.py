@@ -143,12 +143,15 @@ def build_experiment_export(
         runs.append(
             {
                 "repetition": index,
+                "completed": result.completed,
+                "failure_reason": result.failure_reason,
                 "tool_calls": list(result.tool_calls),
                 "steps": run_metrics.steps,
                 "execution_time_seconds": (
                     run_metrics.execution_time_seconds
                 ),
                 "metrics": {
+                    "task_completed": run_metrics.task_completed,
                     "tool_selection_score": (
                         run_metrics.tool_selection_score
                     ),
@@ -176,6 +179,9 @@ def build_experiment_export(
         "repetitions": experiment_metrics.repetitions,
         "runs": runs,
         "aggregate": {
+            "task_completion_rate": (
+                experiment_metrics.task_completion_rate
+            ),
             "mean_tool_selection_score": (
                 experiment_metrics.mean_tool_selection_score
             ),
@@ -280,7 +286,7 @@ async def run_scenario(
 
             result = await runner.run(scenario)
 
-            if scenario.expected_conclusions:
+            if result.completed and scenario.expected_conclusions:
                 assessment_llm = OpenAIAgentLLM(
                     client=AsyncOpenAI(api_key=api_key),
                     model=assessment_model,
@@ -328,6 +334,10 @@ async def run_scenario(
 
         print()
         print(f"--- RUN {index} ---")
+        print(f"Completed: {result.completed}")
+
+        if result.failure_reason is not None:
+            print(f"Failure reason: {result.failure_reason}")
         print(f"Tool calls: {result.tool_calls}")
         print(f"Steps: {run_metrics.steps}")
         print(
@@ -366,6 +376,10 @@ async def run_scenario(
     print()
     print("--- AGGREGATE ---")
     print(f"Repetitions: {metrics.repetitions}")
+    print(
+        f"Task completion rate: "
+        f"{metrics.task_completion_rate:.3f}"
+    )
     print(
         f"Mean tool selection score: "
         f"{metrics.mean_tool_selection_score:.3f}"

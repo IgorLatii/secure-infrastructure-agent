@@ -76,10 +76,11 @@ class RunMetrics:
     Quantitative metrics calculated for one evaluation run.
     """
 
+    task_completed: bool
     tool_selection_score: float
     evidence_coverage_score: float
-    conclusion_correctness_score: float
-    evidence_grounding_score: float
+    conclusion_correctness_score: float | None
+    evidence_grounding_score: float | None
     steps: int
     execution_time_seconds: float
 
@@ -91,10 +92,11 @@ class ExperimentMetrics:
     """
 
     repetitions: int
+    task_completion_rate: float
     mean_tool_selection_score: float
     mean_evidence_coverage_score: float
-    mean_conclusion_correctness_score: float
-    mean_evidence_grounding_score: float
+    mean_conclusion_correctness_score: float | None
+    mean_evidence_grounding_score: float | None
     mean_steps: float
     mean_execution_time_seconds: float
 
@@ -117,3 +119,20 @@ class StructuredAssessment:
     for deterministic evaluation.
     """
     conclusions: tuple[AgentConclusion, ...]
+
+
+@dataclass(frozen=True)
+class EvaluationResult:
+    """
+    Captures the observable result of one evaluation scenario run.
+    """
+
+    scenario_id: str
+    final_answer: str | None
+    tool_calls: tuple[str, ...]
+    evidence: tuple[CollectedEvidence, ...]
+    steps: int
+    execution_time_seconds: float
+    assessment: "StructuredAssessment | None" = None
+    completed: bool = True
+    failure_reason: str | None = None

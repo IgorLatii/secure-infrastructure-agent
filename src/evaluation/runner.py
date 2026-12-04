@@ -16,12 +16,16 @@ class EvaluationRunner:
         self._audit_sink = audit_sink
 
     async def run(
-        self,
-        scenario: EvaluationScenario,
+            self,
+            scenario: EvaluationScenario,
     ) -> EvaluationResult:
         start_index = len(self._audit_sink.events)
 
-        await self._runtime.run(scenario.request)
+        try:
+            await self._runtime.run(scenario.request)
+        except RuntimeError as exc:
+            if "exceeded maximum number of steps" not in str(exc):
+                raise
 
         run_events = self._audit_sink.events[start_index:]
 

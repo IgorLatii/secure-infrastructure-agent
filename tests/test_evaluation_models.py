@@ -156,6 +156,7 @@ def test_experiment_result_groups_repeated_scenario_runs():
 def test_experiment_metrics_stores_aggregated_values():
     metrics = ExperimentMetrics(
         repetitions=5,
+        task_completion_rate=0.8,
         mean_tool_selection_score=0.9,
         mean_evidence_coverage_score=1.0,
         mean_conclusion_correctness_score=0.95,
@@ -165,6 +166,7 @@ def test_experiment_metrics_stores_aggregated_values():
     )
 
     assert metrics.repetitions == 5
+    assert metrics.task_completion_rate == 0.8
     assert metrics.mean_tool_selection_score == 0.9
     assert metrics.mean_evidence_coverage_score == 1.0
     assert metrics.mean_steps == 4.2

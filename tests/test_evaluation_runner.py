@@ -182,3 +182,66 @@ async def test_evaluation_runner_isolates_events_between_runs():
 
     assert len(first_result.evidence) == 1
     assert len(second_result.evidence) == 1
+
+
+@pytest.mark.anyio
+async def test_evaluation_runner_returns_incomplete_result_on_max_steps():
+    audit_sink = MemoryAuditSink()
+
+    async def fake_tool_executor(call: ToolCall) -> ToolResult:
+        return ToolResult(
+            call_id=call.call_id,
+            name=call.name,
+            content={
+                "target": "LAB-PC",
+                "cpu_percent": 13.0,
+            },
+        )
+
+    tool_definitions = [
+        ToolDefinition(
+            name="get_system_health",
+            description="Get a read-only system health snapshot.",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "target": {"type": "string"},
+                },
+                "required": ["target"],
+            },
+        )
+    ]
+
+    runtime = AgentRuntime(
+        llm=FakeAgentLLM(),
+        tool_executor=fake_tool_executor,
+        policy=ToolPolicy(
+            allowed_tools={"get_system_health"},
+            allowed_targets={"LAB-PC"},
+        ),
+        schema_validator=AllowAllSchemaValidator(),
+        tool_definitions=tool_definitions,
+        audit_sink=audit_sink,
+        max_steps=1,
+    )
+
+    runner = EvaluationRunner(
+        runtime=runtime,
+        audit_sink=audit_sink,
+    )
+
+    scenario = EvaluationScenario(
+        scenario_id="TEST-MAX-STEPS",
+        request="Check system health on LAB-PC.",
+        expected_evidence=(),
+        acceptable_tools=("get_system_health",),
+    )
+
+    result = await runner.run(scenario)
+
+    assert result.completed is False
+    assert result.failure_reason == "max_steps_exceeded"
+    assert result.final_answer is None
+    assert result.tool_calls == ("get_system_health",)
+    assert len(result.evidence) == 1
+    assert result.steps == 1

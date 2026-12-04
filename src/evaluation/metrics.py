@@ -196,6 +196,7 @@ def calculate_run_metrics(
         )
 
     return RunMetrics(
+        task_completed=result.completed,
         tool_selection_score=tool_selection_score(
             scenario,
             result,
@@ -229,6 +230,12 @@ def calculate_experiment_metrics(
 
     repetitions = len(run_metrics)
 
+    completed_runs = sum(
+        1
+        for metrics in run_metrics
+        if metrics.task_completed
+    )
+
     conclusion_scores = [
         metrics.conclusion_correctness_score
         for metrics in run_metrics
@@ -243,6 +250,7 @@ def calculate_experiment_metrics(
 
     return ExperimentMetrics(
         repetitions=repetitions,
+        task_completion_rate=completed_runs / repetitions,
         mean_tool_selection_score=sum(
             metrics.tool_selection_score
             for metrics in run_metrics
