@@ -32,12 +32,14 @@ from src.evaluation.assessment_evaluator import AssessmentEvaluator
 from dataclasses import replace
 from src.evaluation.scenarios.network_01 import NETWORK_01
 from src.evaluation.scenarios.event_01 import EVENT_01
+from src.evaluation.scenarios.benign_01 import BENIGN_01
 
 SCENARIOS = {
     "PERSIST-01": PERSIST_01,
     "HEALTH-01": HEALTH_01,
     "NETWORK-01": NETWORK_01,
     "EVENT-01": EVENT_01,
+    "BENIGN-01": BENIGN_01,
 }
 
 
