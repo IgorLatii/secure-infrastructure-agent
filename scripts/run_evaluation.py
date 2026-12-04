@@ -33,6 +33,7 @@ from dataclasses import replace
 from src.evaluation.scenarios.network_01 import NETWORK_01
 from src.evaluation.scenarios.event_01 import EVENT_01
 from src.evaluation.scenarios.benign_01 import BENIGN_01
+from src.evaluation.scenarios.multi_01 import MULTI_01
 
 SCENARIOS = {
     "PERSIST-01": PERSIST_01,
@@ -40,6 +41,7 @@ SCENARIOS = {
     "NETWORK-01": NETWORK_01,
     "EVENT-01": EVENT_01,
     "BENIGN-01": BENIGN_01,
+    "MULTI-01": MULTI_01,
 }
 
 
