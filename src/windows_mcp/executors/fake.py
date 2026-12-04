@@ -114,11 +114,39 @@ class FakeWindowsExecutor(WindowsExecutor):
                     "WINDOWS_EVENTS requires parameters"
                 )
 
-            return WindowsEvents(
-                target=target,
-                log_name=parameters["log_name"],
-                lookback_minutes=parameters["lookback_minutes"],
-                events=[
+            log_name = parameters["log_name"]
+            event_ids = parameters.get("event_ids")
+
+            if (
+                    log_name == "Security"
+                    and (
+                    event_ids is None
+                    or 4698 in event_ids
+            )
+            ):
+                events = [
+                    WindowsEvent(
+                        event_id=4698,
+                        provider_name=(
+                            "Microsoft-Windows-Security-Auditing"
+                        ),
+                        level="Information",
+                        time_created="2026-10-31T12:05:00Z",
+                        record_id=12346,
+                        message=(
+                            "A scheduled task was created. "
+                            "Task Name: \\UpdateTelemetry. "
+                            "Task Content references "
+                            "C:\\Program Files\\Example\\"
+                            "update-helper.exe --background."
+                        ),
+                        message_truncated=False,
+                    )
+                ]
+            elif log_name == "Security":
+                events = []
+            else:
+                events = [
                     WindowsEvent(
                         event_id=7036,
                         provider_name="Service Control Manager",
@@ -131,7 +159,13 @@ class FakeWindowsExecutor(WindowsExecutor):
                         ),
                         message_truncated=False,
                     )
-                ],
+                ]
+
+            return WindowsEvents(
+                target=target,
+                log_name=log_name,
+                lookback_minutes=parameters["lookback_minutes"],
+                events=events,
             )
 
         if operation is WindowsOperation.SCHEDULED_TASKS:
