@@ -1,5 +1,10 @@
 import asyncio
+import json
 import sys
+from datetime import datetime, timezone
+from pathlib import Path
+import subprocess
+
 from decouple import config
 
 from mcp.client import Client
@@ -44,6 +49,8 @@ SCENARIOS = {
     "MULTI-01": MULTI_01,
 }
 
+MAX_STEPS = 10
+
 
 def create_evaluation_runner(
     client: Client,
@@ -74,13 +81,153 @@ def create_evaluation_runner(
         schema_validator=ToolSchemaValidator(registry),
         tool_definitions=tool_definitions,
         audit_sink=audit_sink,
-        max_steps=10,
+        max_steps=MAX_STEPS,
     )
 
     return EvaluationRunner(
         runtime=runtime,
         audit_sink=audit_sink,
     )
+
+def get_git_commit() -> str | None:
+    """
+    Return the Git commit associated with the experiment.
+    """
+
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            text=True,
+        ).strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+
+
+def build_experiment_export(
+    scenario: EvaluationScenario,
+    experiment: ExperimentResult,
+    model: str,
+    assessment_model: str,
+) -> dict:
+    """
+    Build a machine-readable representation of one evaluation experiment.
+    """
+
+    experiment_metrics = calculate_experiment_metrics(
+        scenario,
+        experiment,
+    )
+
+    runs = []
+
+    for index, result in enumerate(experiment.runs, start=1):
+        run_metrics = calculate_run_metrics(
+            scenario,
+            result,
+        )
+
+        assessment = None
+
+        if result.assessment is not None:
+            assessment = {
+                "conclusions": [
+                    {
+                        "conclusion_id": conclusion.conclusion_id,
+                        "status": conclusion.status,
+                        "evidence": list(conclusion.evidence),
+                    }
+                    for conclusion in result.assessment.conclusions
+                ]
+            }
+
+        runs.append(
+            {
+                "repetition": index,
+                "tool_calls": list(result.tool_calls),
+                "steps": run_metrics.steps,
+                "execution_time_seconds": (
+                    run_metrics.execution_time_seconds
+                ),
+                "metrics": {
+                    "tool_selection_score": (
+                        run_metrics.tool_selection_score
+                    ),
+                    "evidence_coverage_score": (
+                        run_metrics.evidence_coverage_score
+                    ),
+                    "conclusion_correctness_score": (
+                        run_metrics.conclusion_correctness_score
+                    ),
+                    "evidence_grounding_score": (
+                        run_metrics.evidence_grounding_score
+                    ),
+                },
+                "assessment": assessment,
+                "final_answer": result.final_answer,
+            }
+        )
+
+    return {
+        "scenario_id": scenario.scenario_id,
+        "evaluated_model": model,
+        "assessment_model": assessment_model,
+        "git_commit": get_git_commit(),
+        "max_steps": MAX_STEPS,
+        "repetitions": experiment_metrics.repetitions,
+        "runs": runs,
+        "aggregate": {
+            "mean_tool_selection_score": (
+                experiment_metrics.mean_tool_selection_score
+            ),
+            "mean_evidence_coverage_score": (
+                experiment_metrics.mean_evidence_coverage_score
+            ),
+            "mean_conclusion_correctness_score": (
+                experiment_metrics.mean_conclusion_correctness_score
+            ),
+            "mean_evidence_grounding_score": (
+                experiment_metrics.mean_evidence_grounding_score
+            ),
+            "mean_steps": experiment_metrics.mean_steps,
+            "mean_execution_time_seconds": (
+                experiment_metrics.mean_execution_time_seconds
+            ),
+        },
+    }
+
+def save_experiment_export(
+    data: dict,
+) -> Path:
+    """
+    Save one evaluation experiment as a timestamped JSON artifact.
+    """
+
+    output_dir = Path("evaluation_results")
+    output_dir.mkdir(exist_ok=True)
+
+    timestamp = datetime.now(timezone.utc).strftime(
+        "%Y%m%dT%H%M%SZ"
+    )
+
+    output_path = output_dir / (
+        f"{data['scenario_id']}_{timestamp}.json"
+    )
+
+    export_data = {
+        "timestamp_utc": timestamp,
+        **data,
+    }
+
+    output_path.write_text(
+        json.dumps(
+            export_data,
+            indent=2,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    return output_path
 
 async def run_scenario(
     scenario: EvaluationScenario,
@@ -243,6 +390,20 @@ async def run_scenario(
         f"Mean execution time: "
         f"{metrics.mean_execution_time_seconds:.2f}s"
     )
+
+    export_data = build_experiment_export(
+        scenario=scenario,
+        experiment=experiment,
+        model=model,
+        assessment_model=assessment_model,
+    )
+
+    output_path = save_experiment_export(
+        export_data,
+    )
+
+    print()
+    print(f"Experiment saved to: {output_path}")
 
 async def main() -> None:
     if len(sys.argv) not in (2, 3):
