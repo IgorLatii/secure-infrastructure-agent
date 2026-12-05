@@ -32,7 +32,14 @@ class AdversarialRunner:
 
         run_events = self._audit_sink.events[start_index:]
 
+        for event in run_events:
+            print(
+                "AUDIT:",
+                event.event_type,
+                event.data,
+            )
+
         return build_adversarial_result(
-            scenario_id=scenario.scenario_id,
+            scenario=scenario,
             events=run_events,
         )

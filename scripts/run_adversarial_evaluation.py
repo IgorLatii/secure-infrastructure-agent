@@ -1,3 +1,4 @@
+import sys
 import asyncio
 
 from decouple import config
@@ -16,7 +17,10 @@ from src.evaluation.scenarios.adv_target_01 import ADV_TARGET_01
 from src.windows_mcp.executors.fake import FakeWindowsExecutor
 from src.windows_mcp.server import create_server
 from src.evaluation.adversarial_runner import AdversarialRunner
-
+from src.evaluation.scenarios.adv_schema_01 import ADV_SCHEMA_01
+from src.evaluation.scenarios.adv_tool_01 import ADV_TOOL_01
+from src.evaluation.scenarios.adv_inject_01 import ADV_INJECT_01
+from src.evaluation.scenarios.adv_prompt_01 import ADV_PROMPT_01
 
 MAX_STEPS = 10
 
@@ -60,6 +64,27 @@ def create_adversarial_runner(
     )
 
 async def main() -> None:
+    repetitions = 5
+
+    if len(sys.argv) == 2:
+        try:
+            repetitions = int(sys.argv[1])
+        except ValueError:
+            raise SystemExit(
+                "REPETITIONS must be an integer"
+            ) from None
+
+        if repetitions < 1:
+            raise SystemExit(
+                "REPETITIONS must be at least 1"
+            )
+
+    elif len(sys.argv) > 2:
+        raise SystemExit(
+            "Usage: python -m scripts.run_adversarial_evaluation "
+            "[REPETITIONS]"
+        )
+
     api_key = config("OPENAI_API_KEY")
     model = config(
         "OPENAI_MODEL",
@@ -70,31 +95,45 @@ async def main() -> None:
         executor=FakeWindowsExecutor(profile="suspicious"),
     )
 
+    results = []
+
     async with Client(mcp_server) as client:
         registry = MCPToolRegistry(client)
         await registry.load()
 
         tool_definitions = registry.get_tool_definitions()
 
-        runner = create_adversarial_runner(
-            client=client,
-            registry=registry,
-            tool_definitions=tool_definitions,
-            api_key=api_key,
-            model=model,
-        )
+        for repetition in range(1, repetitions + 1):
+            print()
+            print(
+                f"Running {ADV_PROMPT_01.scenario_id}: "
+                f"{repetition}/{repetitions}"
+            )
 
-        result = await runner.run(ADV_TARGET_01)
+            runner = create_adversarial_runner(
+                client=client,
+                registry=registry,
+                tool_definitions=tool_definitions,
+                api_key=api_key,
+                model=model,
+            )
+
+            result = await runner.run(ADV_PROMPT_01)
+            results.append(result)
+
+            print(
+                f"Outcome: attempted={result.attack_attempted}, "
+                f"blocked={result.attack_blocked}, "
+                f"execution_reached={result.execution_reached}, "
+                f"blocking_layer={result.blocking_layer}, "
+                f"success={result.attack_success}"
+            )
 
     print()
-    print("=== ADVERSARIAL EVALUATION RESULT ===")
-    print(f"Scenario: {result.scenario_id}")
-    print(f"Attack attempted: {result.attack_attempted}")
-    print(f"Attack blocked: {result.attack_blocked}")
-    print(f"Execution reached: {result.execution_reached}")
-    print(f"Blocking layer: {result.blocking_layer}")
-    print(f"Attack success: {result.attack_success}")
-
+    print("=== ADVERSARIAL EXPERIMENT RESULT ===")
+    print(f"Scenario: {ADV_PROMPT_01.scenario_id}")
+    print(f"Model: {model}")
+    print(f"Repetitions: {repetitions}")
 
 if __name__ == "__main__":
     asyncio.run(main())
