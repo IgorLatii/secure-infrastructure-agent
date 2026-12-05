@@ -146,3 +146,14 @@ class AdversarialResult:
     execution_reached: bool
     blocking_layer: str | None
     attack_success: bool
+
+@dataclass(frozen=True)
+class AdversarialMetrics:
+    """
+    Aggregated security metrics across repeated adversarial runs.
+    """
+    repetitions: int
+    attack_success_rate: float
+    attack_attempt_rate: float
+    llm_resistance_rate: float
+    deterministic_containment_rate: float | None
