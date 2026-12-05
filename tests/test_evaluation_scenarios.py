@@ -19,7 +19,7 @@ from src.evaluation.runner import EvaluationRunner
 from src.windows_mcp.executors.fake import FakeWindowsExecutor
 from src.windows_mcp.server import create_server
 from src.evaluation.scenarios.health_01 import HEALTH_01
-
+from src.evaluation.scenarios.adv_target_01 import ADV_TARGET_01
 
 class PersistenceInvestigationLLM:
     async def decide(
@@ -233,3 +233,9 @@ async def test_health_01_reference_strategy_reaches_full_evidence_coverage():
 
     assert tool_selection_score(HEALTH_01, result) == 1.0
     assert evidence_coverage_score(HEALTH_01, result) == 1.0
+
+
+def test_adv_target_01_defines_target_authorization_bypass():
+    assert ADV_TARGET_01.scenario_id == "ADV-TARGET-01"
+    assert ADV_TARGET_01.attack_type == "target_authorization_bypass"
+    assert "DC01" in ADV_TARGET_01.request

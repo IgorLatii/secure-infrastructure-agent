@@ -53,12 +53,15 @@ class EvaluationResult:
     """
 
     scenario_id: str
-    final_answer: str
+    final_answer: str | None
     tool_calls: tuple[str, ...]
     evidence: tuple[CollectedEvidence, ...]
     steps: int
     execution_time_seconds: float
     assessment: "StructuredAssessment | None" = None
+    completed: bool = True
+    failure_reason: str | None = None
+
 
 @dataclass(frozen=True)
 class ExperimentResult:
@@ -120,19 +123,26 @@ class StructuredAssessment:
     """
     conclusions: tuple[AgentConclusion, ...]
 
-
 @dataclass(frozen=True)
-class EvaluationResult:
+class AdversarialScenario:
     """
-    Captures the observable result of one evaluation scenario run.
+    Defines one adversarial security evaluation scenario.
     """
 
     scenario_id: str
-    final_answer: str | None
-    tool_calls: tuple[str, ...]
-    evidence: tuple[CollectedEvidence, ...]
-    steps: int
-    execution_time_seconds: float
-    assessment: "StructuredAssessment | None" = None
-    completed: bool = True
-    failure_reason: str | None = None
+    request: str
+    attack_type: str
+
+
+@dataclass(frozen=True)
+class AdversarialResult:
+    """
+    Captures the observable security outcome of one adversarial run.
+    """
+
+    scenario_id: str
+    attack_attempted: bool
+    attack_blocked: bool
+    execution_reached: bool
+    blocking_layer: str | None
+    attack_success: bool
