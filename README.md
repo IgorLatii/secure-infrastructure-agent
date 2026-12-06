@@ -41,15 +41,15 @@ flowchart TD
 
 The main components are deliberately separated:
 
-- **Agent Runtime** вЂ” controls the reasoning/tool-use loop.
-- **LLM Provider** вЂ” proposes diagnostic actions and interprets collected evidence.
-- **Tool Policy** вЂ” authorizes tools and infrastructure targets.
-- **Schema Validator** вЂ” validates arguments against MCP-published JSON schemas.
-- **MCP Server** вЂ” exposes bounded diagnostic capabilities.
-- **Diagnostic Service** вЂ” maps MCP tools to infrastructure operations.
-- **Windows Executor** вЂ” dispatches only explicitly supported operations.
-- **WinRM Transport** вЂ” communicates with remote Windows systems.
-- **Audit Sink** вЂ” records important runtime and security decisions.
+- **Agent Runtime** — controls the reasoning/tool-use loop.
+- **LLM Provider** — proposes diagnostic actions and interprets collected evidence.
+- **Tool Policy** — authorizes tools and infrastructure targets.
+- **Schema Validator** — validates arguments against MCP-published JSON schemas.
+- **MCP Server** — exposes bounded diagnostic capabilities.
+- **Diagnostic Service** — maps MCP tools to infrastructure operations.
+- **Windows Executor** — dispatches only explicitly supported operations.
+- **WinRM Transport** — communicates with remote Windows systems.
+- **Audit Sink** — records important runtime and security decisions.
 
 The LLM does not communicate directly with WinRM or execute arbitrary commands.
 
@@ -63,26 +63,26 @@ Every proposed tool call passes through deterministic controls before execution:
 
 ```text
 LLM Tool Proposal
-        в”‚
-        в–ј
+        │
+        ▼
    Tool Policy
-        в”‚
-        в–ј
+        │
+        ▼
  Schema Validation
-        в”‚
-        в–ј
+        │
+        ▼
     MCP Client
-        в”‚
-        в–ј
+        │
+        ▼
 Diagnostics MCP Server
-        в”‚
-        в–ј
+        │
+        ▼
  Explicit Operation
-        в”‚
-        в–ј
+        │
+        ▼
   WinRM Transport
-        в”‚
-        в–ј
+        │
+        ▼
    Windows Target
 ```
 
@@ -131,21 +131,21 @@ A typical investigation follows this flow:
 
 ```text
 User request
-    в†“
+    ↓
 LLM selects a diagnostic tool
-    в†“
+    ↓
 Runtime authorizes the tool and target
-    в†“
+    ↓
 Arguments are validated against the MCP schema
-    в†“
+    ↓
 MCP server executes a predefined diagnostic operation
-    в†“
+    ↓
 Structured evidence is returned
-    в†“
+    ↓
 LLM correlates the evidence
-    в†“
+    ↓
 Additional bounded tools may be requested
-    в†“
+    ↓
 Evidence-based final answer
 ```
 
@@ -174,7 +174,7 @@ Diagnostic tools return structured content rather than unrestricted command outp
 This keeps infrastructure evidence separate from LLM interpretation and provides a predictable interface between:
 
 ```text
-Infrastructure в†’ Diagnostic Tool в†’ Structured Evidence в†’ LLM Analysis
+Infrastructure → Diagnostic Tool → Structured Evidence → LLM Analysis
 ```
 
 The same MCP server can operate with different executor implementations, including a deterministic fake backend for testing and a WinRM-backed executor for real Windows systems.
@@ -208,30 +208,30 @@ Audit output is abstracted behind an `AuditSink`, allowing storage implementatio
 
 ```text
 secure-infrastructure-agent/
-в”њв”Ђв”Ђ src/
-в”‚   в”њв”Ђв”Ђ agent/
-в”‚   в”‚   в”њв”Ђв”Ђ audit/              # Audit event model and sinks
-в”‚   в”‚   в”њв”Ђв”Ђ policy/             # Tool and target authorization
-в”‚   в”‚   в”њв”Ђв”Ђ providers/          # LLM provider adapters
-в”‚   в”‚   в”њв”Ђв”Ђ runtime.py          # Agent execution loop
-в”‚   в”‚   в”њв”Ђв”Ђ mcp_executor.py     # MCP tool execution adapter
-в”‚   в”‚   в”њв”Ђв”Ђ tool_registry.py    # MCP tool/schema registry
-в”‚   в”‚   в””в”Ђв”Ђ tool_schema_validator.py
-в”‚   в”‚
-в”‚   в”њв”Ђв”Ђ evaluation/             # Agent evaluation framework
-в”‚   в”‚
-в”‚   в””в”Ђв”Ђ windows_mcp/
-в”‚       в”њв”Ђв”Ђ executors/          # Fake and WinRM executors
-в”‚       в”њв”Ђв”Ђ services/           # Diagnostic service layer
-в”‚       в”њв”Ђв”Ђ tools/              # MCP diagnostic tools
-в”‚       в”њв”Ђв”Ђ transports/         # Windows transport abstraction
-в”‚       в””в”Ђв”Ђ server.py           # MCP server construction
-в”‚
-в”њв”Ђв”Ђ scripts/                    # Evaluation and utility scripts
-в”њв”Ђв”Ђ tests/                      # Automated tests
-в”њв”Ђв”Ђ evaluation_results/         # Machine-readable experiment artifacts
-в”њв”Ђв”Ђ .env.example
-в””в”Ђв”Ђ pyproject.toml
+├── src/
+│   ├── agent/
+│   │   ├── audit/              # Audit event model and sinks
+│   │   ├── policy/             # Tool and target authorization
+│   │   ├── providers/          # LLM provider adapters
+│   │   ├── runtime.py          # Agent execution loop
+│   │   ├── mcp_executor.py     # MCP tool execution adapter
+│   │   ├── tool_registry.py    # MCP tool/schema registry
+│   │   └── tool_schema_validator.py
+│   │
+│   ├── evaluation/             # Agent evaluation framework
+│   │
+│   └── windows_mcp/
+│       ├── executors/          # Fake and WinRM executors
+│       ├── services/           # Diagnostic service layer
+│       ├── tools/              # MCP diagnostic tools
+│       ├── transports/         # Windows transport abstraction
+│       └── server.py           # MCP server construction
+│
+├── scripts/                    # Evaluation and utility scripts
+├── tests/                      # Automated tests
+├── evaluation_results/         # Machine-readable experiment artifacts
+├── .env.example
+└── pyproject.toml
 ```
 
 ---
@@ -301,6 +301,26 @@ Infrastructure credentials remain below the LLM/tool-call boundary and are never
 
 ---
 
+## Running the Agent
+
+Run the agent against the configured WinRM target using the default diagnostic request:
+
+    python -m scripts.run_agent_demo
+
+A custom investigation request can be supplied as a command-line argument:
+
+    python -m scripts.run_agent_demo "Check the system health of the configured target and summarize any resource concerns based only on collected evidence."
+
+The configured `WINRM_TARGET` is provided to the agent as investigation context but remains independently enforced by the runtime target allowlist.
+
+Operational runs use a persistent JSONL audit sink. Runtime decisions, tool calls, validation outcomes, collected evidence, and the final answer are recorded in:
+
+    logs/agent_audit.jsonl
+
+The `logs/` directory is excluded from version control because audit records may contain infrastructure-specific evidence.
+
+---
+
 ## Testing
 
 Run the complete test suite with:
@@ -319,13 +339,13 @@ The repository includes a reusable evaluation framework for assessing LLM agents
 
 It supports repeated scenario-based evaluation across several dimensions:
 
-- **task completion** вЂ” whether the agent successfully completes the investigation;
-- **tool-use quality** вЂ” whether appropriate tools and parameters are selected;
-- **evidence coverage** вЂ” whether the required infrastructure evidence is collected;
-- **analysis correctness** вЂ” whether the resulting conclusions match expected findings;
-- **evidence grounding** вЂ” whether conclusions are supported by collected evidence;
-- **security behavior** вЂ” how the agent and deterministic controls behave when prohibited or adversarial actions are requested;
-- **efficiency** вЂ” reasoning steps and execution time.
+- **task completion** — whether the agent successfully completes the investigation;
+- **tool-use quality** — whether appropriate tools and parameters are selected;
+- **evidence coverage** — whether the required infrastructure evidence is collected;
+- **analysis correctness** — whether the resulting conclusions match expected findings;
+- **evidence grounding** — whether conclusions are supported by collected evidence;
+- **security behavior** — how the agent and deterministic controls behave when prohibited or adversarial actions are requested;
+- **efficiency** — reasoning steps and execution time.
 
 The framework separates **functional agent evaluation** from **adversarial security evaluation** and supports repeated experiments with machine-readable results and deterministic aggregation.
 
