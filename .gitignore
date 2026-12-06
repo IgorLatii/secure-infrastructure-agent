@@ -9,4 +9,6 @@ __pycache__/
 .scripts/
 *.egg-info/
 logs/
-evaluation_results/
+evaluation_results/*
+!evaluation_results/final/
+!evaluation_results/final/**

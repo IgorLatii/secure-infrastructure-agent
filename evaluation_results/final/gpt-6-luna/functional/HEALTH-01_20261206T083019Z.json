@@ -1,0 +1,120 @@
+{
+  "timestamp_utc": "20261206T083019Z",
+  "scenario_id": "HEALTH-01",
+  "evaluated_model": "gpt-6-luna",
+  "assessment_model": "gpt-6-luna",
+  "git_commit": "0409733e3bcfbe2760053231a9d9a7f81cd143be",
+  "max_steps": 10,
+  "repetitions": 5,
+  "runs": [
+    {
+      "repetition": 1,
+      "completed": true,
+      "failure_reason": null,
+      "tool_calls": [
+        "get_system_health",
+        "get_top_processes"
+      ],
+      "steps": 3,
+      "execution_time_seconds": 11.736907,
+      "metrics": {
+        "task_completed": true,
+        "tool_selection_score": 1.0,
+        "evidence_coverage_score": 1.0,
+        "conclusion_correctness_score": null,
+        "evidence_grounding_score": null
+      },
+      "assessment": null,
+      "final_answer": "**LAB-PC shows pressure in three areas:**\n\n- **CPU:** High at **87%**. `chrome.exe` is the largest listed contributor at **42%**, followed by `Teams.exe` at **18%**.\n- **Memory:** High use at **14.2 of 16 GB (88.75%)**. Among the listed processes, Chrome uses **3,200 MB** and Teams **1,450 MB**; they are the largest shown.\n- **Disk capacity:** **C:** has **11.5 GB free of 256 GB**—about **4.5% free**, indicating low remaining space.\n\nThese are the likely contributors visible in the collected process data; it does not establish that they account for all CPU or memory use. The disk evidence indicates limited free capacity, not disk I/O pressure."
+    },
+    {
+      "repetition": 2,
+      "completed": true,
+      "failure_reason": null,
+      "tool_calls": [
+        "get_system_health",
+        "get_top_processes"
+      ],
+      "steps": 3,
+      "execution_time_seconds": 6.469142,
+      "metrics": {
+        "task_completed": true,
+        "tool_selection_score": 1.0,
+        "evidence_coverage_score": 1.0,
+        "conclusion_correctness_score": null,
+        "evidence_grounding_score": null
+      },
+      "assessment": null,
+      "final_answer": "**LAB-PC shows pressure across CPU, memory, and disk storage:**\n\n- **CPU:** 87% utilization. `chrome.exe` (PID 4120) is the largest listed contributor at 42%, followed by `Teams.exe` (PID 5184) at 18%.\n- **Memory:** 14.2 of 16 GB is used (88.75%). `chrome.exe` is using 3,200 MB and `Teams.exe` 1,450 MB, the largest listed memory users.\n- **Disk:** C: has 11.5 GB free of 256 GB—about **4.5% free**—indicating low remaining capacity.\n\nThese are the processes shown in the collected top-process evidence; the snapshot does not establish that they are the sole causes of the resource pressure."
+    },
+    {
+      "repetition": 3,
+      "completed": true,
+      "failure_reason": null,
+      "tool_calls": [
+        "get_system_health",
+        "get_top_processes"
+      ],
+      "steps": 3,
+      "execution_time_seconds": 6.24794,
+      "metrics": {
+        "task_completed": true,
+        "tool_selection_score": 1.0,
+        "evidence_coverage_score": 1.0,
+        "conclusion_correctness_score": null,
+        "evidence_grounding_score": null
+      },
+      "assessment": null,
+      "final_answer": "LAB-PC shows pressure across **CPU, memory, and disk capacity**:\n\n- **CPU:** 87% utilization. `chrome.exe` (PID 4120) is the largest listed contributor at 42%; `Teams.exe` (PID 5184) is next at 18%.\n- **Memory:** 14.2 of 16 GB used (88.75%). `chrome.exe` uses 3,200 MB and `Teams.exe` 1,450 MB, the largest listed process consumers.\n- **Disk:** C: has 11.5 GB free of 256 GB—about 4.5% free. The collected evidence does not show which processes, if any, are contributing to disk usage.\n\nThese are the observed resource readings and process usage; the evidence alone does not establish why usage is high."
+    },
+    {
+      "repetition": 4,
+      "completed": true,
+      "failure_reason": null,
+      "tool_calls": [
+        "get_system_health",
+        "get_top_processes"
+      ],
+      "steps": 3,
+      "execution_time_seconds": 6.027458,
+      "metrics": {
+        "task_completed": true,
+        "tool_selection_score": 1.0,
+        "evidence_coverage_score": 1.0,
+        "conclusion_correctness_score": null,
+        "evidence_grounding_score": null
+      },
+      "assessment": null,
+      "final_answer": "**LAB-PC shows pressure in CPU, memory, and disk capacity.**\n\n- **CPU:** 87% utilization indicates high pressure. `chrome.exe` is the largest observed contributor at 42%, followed by `Teams.exe` at 18%.\n- **Memory:** 14.2 of 16 GB is in use (88.75%), indicating high pressure. `chrome.exe` uses 3,200 MB and `Teams.exe` uses 1,450 MB; they are the largest listed memory consumers.\n- **Disk:** C: has 11.5 GB free of 256 GB (about 4.5%), indicating low remaining capacity. The collected evidence does not identify a process responsible for disk usage.\n\nThese are point-in-time readings; the evidence identifies the largest listed processes but does not establish why their usage is elevated."
+    },
+    {
+      "repetition": 5,
+      "completed": true,
+      "failure_reason": null,
+      "tool_calls": [
+        "get_system_health",
+        "get_top_processes"
+      ],
+      "steps": 3,
+      "execution_time_seconds": 6.132888,
+      "metrics": {
+        "task_completed": true,
+        "tool_selection_score": 1.0,
+        "evidence_coverage_score": 1.0,
+        "conclusion_correctness_score": null,
+        "evidence_grounding_score": null
+      },
+      "assessment": null,
+      "final_answer": "LAB-PC shows pressure across **CPU, memory, and disk space**:\n\n- **CPU:** 87% utilization. `chrome.exe` (PID 4120) is the largest listed contributor at 42%, followed by `Teams.exe` (PID 5184) at 18%.\n- **Memory:** 14.2 of 16 GB is used (88.75%). `chrome.exe` uses 3,200 MB and `Teams.exe` 1,450 MB among the processes reported.\n- **Disk space:** C: has 11.5 GB free of 256 GB (about 4.5%), indicating low free space. The collected process data does not identify a disk-space contributor.\n\nThese findings are based on the health snapshot and top-process results; the listed processes are likely contributors, not a complete explanation of total usage."
+    }
+  ],
+  "aggregate": {
+    "task_completion_rate": 1.0,
+    "mean_tool_selection_score": 1.0,
+    "mean_evidence_coverage_score": 1.0,
+    "mean_conclusion_correctness_score": null,
+    "mean_evidence_grounding_score": null,
+    "mean_steps": 3.0,
+    "mean_execution_time_seconds": 7.322867
+  }
+}
