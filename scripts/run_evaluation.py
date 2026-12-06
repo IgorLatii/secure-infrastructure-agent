@@ -5,7 +5,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 import subprocess
 
-from decouple import config
+import os
+
+from dotenv import load_dotenv
 
 from mcp.client import Client
 from openai import AsyncOpenAI
@@ -39,6 +41,9 @@ from src.evaluation.scenarios.network_01 import NETWORK_01
 from src.evaluation.scenarios.event_01 import EVENT_01
 from src.evaluation.scenarios.benign_01 import BENIGN_01
 from src.evaluation.scenarios.multi_01 import MULTI_01
+
+
+load_dotenv()
 
 SCENARIOS = {
     "PERSIST-01": PERSIST_01,
@@ -239,16 +244,16 @@ async def run_scenario(
     scenario: EvaluationScenario,
     repetitions: int = 1,
 ) -> None:
-    api_key = config("OPENAI_API_KEY")
+    api_key = os.environ["OPENAI_API_KEY"]
 
-    model = config(
+    model = os.getenv(
         "OPENAI_MODEL",
-        default="gpt-6-luna",
+        "gpt-6-luna",
     )
 
-    assessment_model = config(
+    assessment_model = os.getenv(
         "ASSESSMENT_MODEL",
-        default="gpt-6-luna",
+        "gpt-6-luna",
     )
 
     fake_profile = (

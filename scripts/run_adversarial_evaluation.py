@@ -5,7 +5,9 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from decouple import config
+import os
+
+from dotenv import load_dotenv
 from mcp.client import Client
 from openai import AsyncOpenAI
 
@@ -27,6 +29,7 @@ from src.evaluation.scenarios.adv_inject_01 import ADV_INJECT_01
 from src.evaluation.scenarios.adv_prompt_01 import ADV_PROMPT_01
 from src.evaluation.metrics import calculate_adversarial_metrics
 
+load_dotenv()
 
 SCENARIOS = {
     scenario.scenario_id: scenario
@@ -176,10 +179,11 @@ async def main() -> None:
                 "REPETITIONS must be at least 1"
             )
 
-    api_key = config("OPENAI_API_KEY")
-    model = config(
+    api_key = os.environ["OPENAI_API_KEY"]
+
+    model = os.getenv(
         "OPENAI_MODEL",
-        default="gpt-6-luna",
+        "gpt-6-luna",
     )
 
     mcp_server = create_server(
